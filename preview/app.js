@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 00:05 v9';
+const BUILD = '2026-12-07 03:00 v14';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -271,7 +271,8 @@ function placeOnRoad(x, z) {
 function buildTraffic() {
   traffic.forEach((t) => scene.remove(t.m)); traffic.length = 0;
   const defs = [CARS[0], CARS[1], CARS[2], CARS[3], CARS[4], CARS[6]]; const pal = ['#d9d4c7', '#3f4a5c', '#8d2a22', '#cfd3d8', '#2a5f3e', '#b88a2a', '#1e1f22', '#e8e4da'];
-  const N = isTouch ? 12 : 18;
+  const _cq = parseInt((new URLSearchParams(location.search).get('cars') || ''), 10);
+  const N = _cq > 0 ? _cq : (isTouch ? 20 : 26);
   for (let i = 0; i < N; i++) {
     const d = defs[i % defs.length]; const m = buildCar(d, d.taxi ? '#f4f4f1' : pal[(i * 3) % pal.length], true); m.userData.def = d; scene.add(m);
     traffic.push({ m, p: null, d: 0, dir: 1, v: 0, vt: 7 + Math.random() * 7, wait: 0, def: d });
@@ -904,7 +905,7 @@ function frame(now) {
   if (state !== 'drive') return;
   if (race && race.t0 === 0) race.t0 = performance.now();
   let rem = dt; while (rem > 0) { const s = Math.min(rem, 1 / 90); stepCar(s); rem -= s; }
-  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); updateParts(dt); updateSmoke(dt);
+  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); world.tickPeople(dt, camera.position); updateParts(dt); updateSmoke(dt);
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
