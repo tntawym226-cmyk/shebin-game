@@ -846,6 +846,21 @@ export class World {
     this._spawn = best; return best;
   }
 
+  stationSpot(x, z, wd, tx, tz) {
+    // a pull-in beside the road: canopy centre 5-11 m clear of the asphalt edge, clear of buildings
+    let best = null, bestScore = -1e9;
+    for (const side of [1, -1]) for (let along = -60; along <= 60; along += 4) for (let extra = 0; extra <= 18; extra += 2) {
+      const off = wd / 2 + 9 + extra;
+      const sx = x + tx * along + (-tz) * off * side;
+      const sz = z + tz * along + tx * off * side;
+      const dd = this.roadAt(sx, sz).d; if (dd < 5 || dd > 11) continue;
+      if (this.collideCircle(sx, sz, 4.5)) continue;
+      const score = -Math.abs(dd - 7) - Math.abs(along) * 0.05 - extra * 0.05;
+      if (score > bestScore) { bestScore = score; best = [sx, sz]; }
+    }
+    return best;
+  }
+
   buildStations() {
     // fuel stations: deterministic spots beside major roads
     const cand = [];
@@ -873,16 +888,7 @@ export class World {
       let tx, tz, wd;
       if (s0) { const dx0 = s0.x1 - s0.x0, dz0 = s0.z1 - s0.z0, L0 = Math.hypot(dx0, dz0) || 1; tx = dx0 / L0; tz = dz0 / L0; wd = s0.w || ROAD_W[p.cls] || 12; }
       else { const a = p.xz; const k = Math.floor(a.length / 4) * 2; const dx0 = a[k + 2] - a[k], dz0 = a[k + 3] - a[k + 1], L0 = Math.hypot(dx0, dz0) || 1; tx = dx0 / L0; tz = dz0 / L0; wd = ROAD_W[p.cls]; }
-      let best = null, bestScore = -1e9;
-      for (const side of [1, -1]) for (let along = -60; along <= 60; along += 4) for (let extra = 0; extra <= 18; extra += 2) {
-        const off = wd / 2 + 9 + extra;
-        const sx = x + tx * along + (-tz) * off * side;
-        const sz = z + tz * along + tx * off * side;
-        const dd = this.roadAt(sx, sz).d; if (dd < 5 || dd > 11) continue;
-        if (this.collideCircle(sx, sz, 4.5)) continue;
-        const score = -Math.abs(dd - 7) - Math.abs(along) * 0.05 - extra * 0.05;
-        if (score > bestScore) { bestScore = score; best = [sx, sz]; }
-      }
+      let best = this.stationSpot(x, z, wd, tx, tz);
       if (!best) best = [x + (-tz) * (wd / 2 + 9), z + tx * (wd / 2 + 9)];
       makeStation(best[0], best[1], -Math.atan2(tz, tx));
     }
@@ -905,6 +911,37 @@ export class World {
         bestS = { x, z, tx: ddx / sl, tz: ddz / sl }; bestD = dd;
       }
       if (bestS) makeStation(bestS.x, bestS.z, -Math.atan2(bestS.tz, bestS.tx));
+    }
+
+    // fill the map so no point on a main road is far from fuel
+    const samples = [];
+    for (const p of this.polys) {
+      if (p.cls > 1) continue; const a = p.xz;
+      for (let i = 0; i + 3 < a.length; i += 2) {
+        const x0 = a[i], z0 = a[i + 1], x1 = a[i + 2], z1 = a[i + 3];
+        const L = Math.hypot(x1 - x0, z1 - z0); const n = Math.max(1, Math.round(L / 400));
+        for (let k = 0; k < n; k++) samples.push([x0 + (x1 - x0) * (k / n), z0 + (z1 - z0) * (k / n)]);
+      }
+    }
+    const COVER = 5600;
+    const nearD = (x, z) => { let m = 1e9; for (const s of this.stations) { const d = Math.hypot(s.x - x, s.z - z); if (d < m) m = d; } return m; };
+    for (let guard = 0; guard < 40; guard++) {
+      let far = null, farD = COVER, farI = -1;
+      for (let i = 0; i < samples.length; i++) { const d = nearD(samples[i][0], samples[i][1]); if (d > farD) { farD = d; far = samples[i]; farI = i; } }
+      if (!far) break;
+      const ri = this.roadAt(far[0], far[1]); const s = ri.seg;
+      let tx, tz, wd;
+      if (s) { const dx = s.x1 - s.x0, dz = s.z1 - s.z0, L = Math.hypot(dx, dz) || 1; tx = dx / L; tz = dz / L; wd = s.w || 12; }
+      else { tx = 1; tz = 0; wd = 12; }
+      let spot = this.stationSpot(far[0], far[1], wd, tx, tz);
+      if (!spot) {
+        for (const along of [40, -40, 80, -80, 140, -140, 220, -220]) {
+          spot = this.stationSpot(far[0] + tx * along, far[1] + tz * along, wd, tx, tz);
+          if (spot) break;
+        }
+      }
+      if (!spot) { samples.splice(farI, 1); continue; }
+      makeStation(spot[0], spot[1], -Math.atan2(tz, tx));
     }
   }
 
