@@ -270,7 +270,7 @@ export class World {
       const a = p.xz; const w = ROAD_W[p.cls];
       for (let k = 0; k < a.length / 2 - 1; k++) {
         const x0 = a[k * 2], z0 = a[k * 2 + 1], x1 = a[k * 2 + 2], z1 = a[k * 2 + 3];
-        const seg = { x0, z0, x1, z1, w, cls: p.cls, nm: p.nm, p: p.i };
+        const seg = { x0, z0, x1, z1, w, cls: p.cls, nm: p.nm, p: p.i, det: p.det };
         const minx = Math.min(x0, x1) - w, maxx = Math.max(x0, x1) + w, minz = Math.min(z0, z1) - w, maxz = Math.max(z0, z1) + w;
         for (let cx = Math.floor(minx / CELL); cx <= Math.floor(maxx / CELL); cx++) for (let cz = Math.floor(minz / CELL); cz <= Math.floor(maxz / CELL); cz++) {
           const key = cx * 100003 + cz; let l = this.segs.get(key); if (!l) this.segs.set(key, l = []); l.push(seg);
@@ -853,7 +853,9 @@ export class World {
       const off = wd / 2 + 9 + extra;
       const sx = x + tx * along + (-tz) * off * side;
       const sz = z + tz * along + tx * off * side;
-      const dd = this.roadAt(sx, sz).d; if (dd < 5 || dd > 11) continue;
+      const ri = this.roadAt(sx, sz); const dd = ri.d;
+      if (!ri.seg || ri.seg.det !== 0) continue;
+      if (dd < 5 || dd > 11) continue;
       if (this.collideCircle(sx, sz, 4.5)) continue;
       const score = -Math.abs(dd - 7) - Math.abs(along) * 0.05 - extra * 0.05;
       if (score > bestScore) { bestScore = score; best = [sx, sz]; }
@@ -871,14 +873,12 @@ export class World {
     const canopyMat = new THREE.MeshStandardMaterial({ color: 0xe33b2e, roughness: 0.5 });
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
     const lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.4 });
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
     const makeStation = (sx, sz, ang) => {
       const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = ang;
       const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 9), canopyMat); roof.position.y = 5.2; roof.castShadow = true; g.add(roof);
       const under = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.1, 8.4), lightMat); under.position.y = 4.92; g.add(under);
       for (const [px, pz] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 8), whiteMat); c.position.set(px, 2.5, pz); c.castShadow = true; g.add(c); }
       for (const px of [-3, 3]) { const pump = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.5), canopyMat); pump.position.set(px, 0.75, 0); pump.castShadow = true; g.add(pump); const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), whiteMat); top.position.set(px, 1.45, 0); g.add(top); }
-      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 60, 20, 1, true), beaconMat); beacon.position.y = 30; g.add(beacon);
       this.scene.add(g); this.stations.push({ x: sx, z: sz });
     };
     for (const [x, z, p] of chosen) {
@@ -916,7 +916,7 @@ export class World {
     // fill the map so no point on a main road is far from fuel
     const samples = [];
     for (const p of this.polys) {
-      if (p.cls > 1) continue; const a = p.xz;
+      if (p.cls > 1 || p.det !== 0) continue; const a = p.xz;
       for (let i = 0; i + 3 < a.length; i += 2) {
         const x0 = a[i], z0 = a[i + 1], x1 = a[i + 2], z1 = a[i + 3];
         const L = Math.hypot(x1 - x0, z1 - z0); const n = Math.max(1, Math.round(L / 400));
