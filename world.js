@@ -111,31 +111,70 @@ function canvasTex(w, h, draw, rep) {
 
 function asphaltTex(marked) {
   return canvasTex(256, 256, (x, w, h) => {
-    x.fillStyle = marked ? '#34363b' : '#3b3c40'; x.fillRect(0, 0, w, h);
+    x.fillStyle = marked ? '#3a3c41' : '#424347'; x.fillRect(0, 0, w, h);
     const r = rng(marked ? 7 : 9);
-    for (let i = 0; i < 5200; i++) { const v = 40 + r() * 40; x.fillStyle = `rgba(${v},${v},${v + 4},${0.25 + r() * 0.3})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
-    for (let i = 0; i < 7; i++) {
-      const px = r() * w, py = r() * h, pw = 22 + r() * 70, ph = 16 + r() * 54;
-      x.fillStyle = `rgba(${26 + r() * 14},${26 + r() * 14},${30 + r() * 14},0.55)`; x.fillRect(px, py, pw, ph);
-      x.strokeStyle = 'rgba(20,20,22,0.7)'; x.lineWidth = 2; x.strokeRect(px, py, pw, ph);
+    // aggregate
+    for (let i = 0; i < 6000; i++) { const v = 44 + r() * 46; x.fillStyle = `rgba(${v},${v},${v + 5},${0.22 + r() * 0.3})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+    // repaved patches with a tar seam round the edge
+    for (let i = 0; i < 6; i++) {
+      const px = r() * w, py = r() * h, pw = 34 + r() * 78, ph = 24 + r() * 62;
+      x.fillStyle = `rgba(${30 + r() * 10},${31 + r() * 10},${35 + r() * 10},0.72)`; x.fillRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(14,14,16,0.85)'; x.lineWidth = 3; x.strokeRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(96,96,100,0.22)'; x.lineWidth = 1; x.strokeRect(px + 3, py + 3, pw - 6, ph - 6);
+      for (let q = 0; q < 26; q++) { x.fillStyle = `rgba(${70 + r() * 40},${70 + r() * 40},${74 + r() * 40},0.16)`; x.fillRect(px + r() * pw, py + r() * ph, 2, 2); }
     }
-    for (let i = 0; i < 14; i++) {
-      x.strokeStyle = `rgba(18,18,20,${0.35 + r() * 0.3})`; x.lineWidth = 1 + r(); x.beginPath();
+    // long meandering cracks
+    for (let i = 0; i < 10; i++) {
+      x.strokeStyle = `rgba(16,16,18,${0.4 + r() * 0.3})`; x.lineWidth = 1 + r() * 1.4; x.beginPath();
       let cx2 = r() * w, cy2 = r() * h; x.moveTo(cx2, cy2);
-      for (let q = 0; q < 5; q++) { cx2 += (r() - 0.5) * 30; cy2 += (r() - 0.5) * 30; x.lineTo(cx2, cy2); }
+      for (let q = 0; q < 7; q++) { cx2 += (r() - 0.5) * 34; cy2 += (r() - 0.5) * 34; x.lineTo(cx2, cy2); }
       x.stroke();
     }
-    for (let i = 0; i < 9; i++) { const ox = r() * w, oy = r() * h, rad = 5 + r() * 14; const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, rad); g2.addColorStop(0, 'rgba(12,12,14,0.42)'); g2.addColorStop(1, 'rgba(12,12,14,0)'); x.fillStyle = g2; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill(); }
-    x.fillStyle = 'rgba(150,146,138,0.10)'; x.fillRect(w * 0.16, 0, w * 0.16, h); x.fillRect(w * 0.68, 0, w * 0.16, h);
+    // potholes: dark bowl with a pale broken rim
+    for (let i = 0; i < 5; i++) {
+      const ox = r() * w, oy = r() * h, rad = 5 + r() * 11;
+      const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, rad);
+      g2.addColorStop(0, 'rgba(8,8,10,0.85)'); g2.addColorStop(0.7, 'rgba(18,18,20,0.6)'); g2.addColorStop(1, 'rgba(120,116,108,0.22)');
+      x.fillStyle = g2; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill();
+    }
+    // wheel paths: two darker polished bands
+    const band = (u0, u1, a) => { const g3 = x.createLinearGradient(w * u0, 0, w * u1, 0); g3.addColorStop(0, 'rgba(20,20,22,0)'); g3.addColorStop(0.5, `rgba(20,20,22,${a})`); g3.addColorStop(1, 'rgba(20,20,22,0)'); x.fillStyle = g3; x.fillRect(w * u0, 0, w * (u1 - u0), h); };
+    band(0.20, 0.42, 0.20); band(0.58, 0.80, 0.20);
+    // oil drips down the centre
+    for (let i = 0; i < 7; i++) { const ox = w * (0.46 + r() * 0.08), oy = r() * h, rad = 3 + r() * 7; const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, rad); g2.addColorStop(0, 'rgba(10,10,12,0.55)'); g2.addColorStop(1, 'rgba(10,10,12,0)'); x.fillStyle = g2; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill(); }
     if (marked) {
-      x.fillStyle = 'rgba(232,230,220,0.72)'; x.fillRect(w * 0.035, 0, 4, h); x.fillRect(w * 0.965 - 4, 0, 4, h);
-      x.fillStyle = 'rgba(240,196,32,0.62)'; x.fillRect(w * 0.5 - 2, 0, 4, h * 0.55);
-      for (let i = 0; i < 16; i++) { x.fillStyle = `rgba(${52 + r() * 18},${52 + r() * 18},${54 + r() * 18},${0.25 + r() * 0.45})`; x.fillRect(w * (0.2 + r() * 0.6), r() * h, 5 + r() * 26, 4 + r() * 20); }
+      // edge lines, worn in places
+      for (const u of [0.035, 0.965]) { for (let seg = 0; seg < 8; seg++) { if (r() < 0.18) continue; x.fillStyle = `rgba(228,226,216,${0.5 + r() * 0.3})`; x.fillRect(w * u - 2, (h / 8) * seg, 4, h / 8); } }
+      // centre dashes
+      for (let i = 0; i < 4; i++) { if (r() < 0.12) continue; x.fillStyle = `rgba(238,196,40,${0.5 + r() * 0.25})`; x.fillRect(w * 0.5 - 2, i * (h / 4) + 4, 4, h / 4 - 16); }
+      // scuffs over the paint
+      for (let i = 0; i < 20; i++) { x.fillStyle = `rgba(${50 + r() * 18},${50 + r() * 18},${52 + r() * 18},${0.25 + r() * 0.4})`; x.fillRect(w * (0.18 + r() * 0.64), r() * h, 5 + r() * 30, 4 + r() * 22); }
     } else {
       x.fillStyle = 'rgba(180,170,150,0.18)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h);
     }
   }, true);
 }
+
+// big, soft, low-frequency wear laid over the whole carriageway: long oil trails,
+// tyre polish and patch ghosting that reads at driving distance
+function wearTex() {
+  return canvasTex(512, 512, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    const r = rng(19);
+    const band = (u0, u1, a) => { const g = x.createLinearGradient(w * u0, 0, w * u1, 0); g.addColorStop(0, 'rgba(16,16,18,0)'); g.addColorStop(0.5, `rgba(16,16,18,${a})`); g.addColorStop(1, 'rgba(16,16,18,0)'); x.fillStyle = g; x.fillRect(w * u0, 0, w * (u1 - u0), h); };
+    band(0.16, 0.40, 0.30); band(0.60, 0.84, 0.30);
+    band(0.44, 0.56, 0.16);
+    for (let i = 0; i < 10; i++) {
+      const px = r() * w, py = r() * h, pw = 60 + r() * 170, ph = 40 + r() * 130;
+      x.fillStyle = `rgba(${28 + r() * 12},${29 + r() * 12},${33 + r() * 12},${0.20 + r() * 0.22})`; x.fillRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(12,12,14,0.28)'; x.lineWidth = 4; x.strokeRect(px, py, pw, ph);
+    }
+    for (let i = 0; i < 26; i++) { const ox = r() * w, oy = r() * h, rad = 18 + r() * 60; const g = x.createRadialGradient(ox, oy, 0, ox, oy, rad); g.addColorStop(0, `rgba(14,14,16,${0.10 + r() * 0.16})`); g.addColorStop(1, 'rgba(14,14,16,0)'); x.fillStyle = g; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill(); }
+    // dust blown onto the edges
+    for (const u of [0, 1]) { const g = x.createLinearGradient(w * u, 0, w * (u ? 0.82 : 0.18), 0); g.addColorStop(0, 'rgba(198,184,158,0.30)'); g.addColorStop(1, 'rgba(198,184,158,0)'); x.fillStyle = g; x.fillRect(u ? w * 0.82 : 0, 0, w * 0.18, h); }
+  }, true);
+}
+
 function groundTex() {
   return canvasTex(512, 512, (x, w, h) => {
     x.fillStyle = '#b3a184'; x.fillRect(0, 0, w, h);
@@ -299,14 +338,74 @@ export class World {
     const corePolys = [...layers[0], ...layers[1], ...layers[2]].filter((p) => p.det === 0);
     const cg = mk(corePolys, 2.6, 0.02, 3);
     const cm = new THREE.Mesh(cg, curbMat); cm.receiveShadow = true; this.scene.add(cm);
+    // raised kerb + pavement: a top ribbon offset out from the carriageway edge, and the
+    // vertical kerb face down to the road
+    const edgeGeom = (list, inner, outer, yTop, yBot, uvS) => {
+      const pos = [], uv = [], idx = [];
+      for (const p of list) {
+        const a = p.xz, n = a.length / 2; if (n < 2) continue;
+        const w = ROAD_W[p.cls]; let dist = 0; const pts = [];
+        for (let i = 0; i < n; i++) {
+          const px = a[i * 2], pz = a[i * 2 + 1];
+          const t0x = i > 0 ? px - a[i * 2 - 2] : 0, t0z = i > 0 ? pz - a[i * 2 - 1] : 0;
+          const t1x = i < n - 1 ? a[i * 2 + 2] - px : 0, t1z = i < n - 1 ? a[i * 2 + 3] - pz : 0;
+          const l0 = Math.hypot(t0x, t0z) || 1, l1 = Math.hypot(t1x, t1z) || 1;
+          const a0x = i > 0 ? t0x / l0 : t1x / l1, a0z = i > 0 ? t0z / l0 : t1z / l1;
+          const a1x = i < n - 1 ? t1x / l1 : a0x, a1z = i < n - 1 ? t1z / l1 : a0z;
+          let tx = a0x + a1x, tz = a0z + a1z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+          const nx = -tz, nz = tx;
+          const dotn = Math.max(0.55, nx * (-a0z) + nz * a0x);
+          if (i > 0) dist += l0;
+          pts.push({ px, pz, nx, nz, o: (w / 2) / dotn, dist });
+        }
+        for (const sd of [1, -1]) {
+          for (let i = 0; i < n - 1; i++) {
+            const A = pts[i], B = pts[i + 1];
+            const ax1 = A.px + sd * A.nx * (A.o + inner), az1 = A.pz + sd * A.nz * (A.o + inner);
+            const ax2 = A.px + sd * A.nx * (A.o + outer), az2 = A.pz + sd * A.nz * (A.o + outer);
+            const bx1 = B.px + sd * B.nx * (B.o + inner), bz1 = B.pz + sd * B.nz * (B.o + inner);
+            const bx2 = B.px + sd * B.nx * (B.o + outer), bz2 = B.pz + sd * B.nz * (B.o + outer);
+            let b0 = pos.length / 3;
+            pos.push(ax1, yTop, az1, bx1, yTop, bz1, bx2, yTop, bz2, ax2, yTop, az2);
+            uv.push(A.dist / uvS, 0, B.dist / uvS, 0, B.dist / uvS, 1, A.dist / uvS, 1);
+            idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+            b0 = pos.length / 3;
+            pos.push(ax1, yBot, az1, bx1, yBot, bz1, bx1, yTop, bz1, ax1, yTop, az1);
+            uv.push(A.dist / uvS, 0, B.dist / uvS, 0, B.dist / uvS, 1, A.dist / uvS, 1);
+            idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
+          }
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setIndex(idx); g.computeVertexNormals();
+      return g;
+    };
+    const walkTex = canvasTex(128, 128, (x, w, h) => {
+      x.fillStyle = '#b8ad97'; x.fillRect(0, 0, w, h); const rr2 = rng(31);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = `rgba(${150 + rr2() * 46},${142 + rr2() * 46},${124 + rr2() * 46},0.55)`; x.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); }
+      x.strokeStyle = 'rgba(88,82,70,0.55)'; x.lineWidth = 2;
+      for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, h); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); }
+      for (let i = 0; i < 800; i++) { x.fillStyle = `rgba(${70 + rr2() * 50},${66 + rr2() * 50},${58 + rr2() * 50},${0.1 + rr2() * 0.26})`; x.fillRect(rr2() * w, rr2() * h, 2, 2); }
+    }, true);
+    const walkMat = new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    // NOTE: the raised-pavement ribbon is built but not added - on this OSM data neighbouring
+    // ways overlap, so the ribbon lands on carriageways. Kept for the next pass.
+    this.walkGeom = edgeGeom(corePolys, 0.0, 2.4, 0.17, 0.02, 2.4);
+    this.walkMat = walkMat;
     const ys = [0.07, 0.06, 0.05, 0.04];
     for (let c = 0; c < 4; c++) {
       const tex = c < 2 ? marked : plain;
       const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, metalness: 0.05, polygonOffset: true, polygonOffsetFactor: -2 - (3 - c), polygonOffsetUnits: -2 - (3 - c) });
       this.roadMats.push(mat);
-      const g = mk(layers[c], 0, ys[c], c < 2 ? 10 : 8);
+      const g = mk(layers[c], 0, ys[c], c < 2 ? 12 : 9);
       const m = new THREE.Mesh(g, mat); m.receiveShadow = true; this.scene.add(m);
     }
+    // wide soft wear laid over the carriageway: tyre polish, oil trails, patch ghosting
+    const wear = wearTex();
+    const wearMat = new THREE.MeshStandardMaterial({ map: wear, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -9, polygonOffsetUnits: -9 });
+    for (let c = 0; c < 4; c++) { const g2 = mk(layers[c], 0, ys[c] + 0.009, 46); const m2 = new THREE.Mesh(g2, wearMat); m2.renderOrder = 1; this.scene.add(m2); }
   }
 
   buildBuildings() {
@@ -690,14 +789,15 @@ export class World {
   buildSky() {
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false,
-      uniforms: { top: { value: new THREE.Color(0x3d7fd4) }, hor: { value: new THREE.Color(0xbfdcf5) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, sunCol: { value: new THREE.Color(0xfff0c0) }, stars: { value: 0 }, tm: { value: 0 } },
+      uniforms: { top: { value: new THREE.Color(0x3d7fd4) }, hor: { value: new THREE.Color(0xbfdcf5) }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, sunCol: { value: new THREE.Color(0xfff0c0) }, dust: { value: new THREE.Color(0xd8c9a8) }, haze: { value: 0.35 }, stars: { value: 0 }, tm: { value: 0 } },
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: `varying vec3 vP; uniform vec3 top,hor,sunDir,sunCol; uniform float stars,tm;
+      fragmentShader: `varying vec3 vP; uniform vec3 top,hor,sunDir,sunCol,dust; uniform float stars,tm,haze;
       float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
       float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
       void main(){ vec3 d=normalize(vP); float t=pow(clamp(d.y,0.,1.),0.55); vec3 c=mix(hor,top,t);
         float s=max(dot(d,normalize(sunDir)),0.); c+=sunCol*(pow(s,600.)*3.+pow(s,24.)*0.35+pow(s,4.)*0.12);
         if(d.y>0.02){ vec2 q=d.xz/(d.y+0.25)*2.2+vec2(tm*0.004,0.); float cl=n(q*1.3)*0.6+n(q*3.1)*0.3; cl=smoothstep(0.55,0.95,cl); c=mix(c,mix(hor,vec3(1.),0.65)*(0.55+0.45*clamp(sunDir.y*2.+0.3,0.,1.)),cl*0.55*smoothstep(0.02,0.25,d.y)); }
+        float band=smoothstep(0.34,0.0,d.y); c=mix(c,dust,band*haze);
         if(stars>0.0 && d.y>0.05){ vec2 q=d.xz/(d.y+0.35)*260.; vec2 g=floor(q); vec2 f=fract(q)-0.5;
           float st=step(0.9965,h(g))*smoothstep(0.42,0.02,length(f)); c+=vec3(st)*stars*(0.55+0.45*h(g+7.)); }
         gl_FragColor=vec4(c,1.); }`,
@@ -717,12 +817,13 @@ export class World {
   // phase: 'day' | 'evening' | 'night'
   setTime(phase) {
     const P = {
-      day: { top: 0x3574c8, hor: 0xdde0d8, fog: 0xd6cfbd, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0 },
-      evening: { top: 0x3a4f8f, hor: 0xffa560, fog: 0xe0a070, sun: [0.85, 0.22, 0.3], sunCol: 0xffa050, sunI: 2.2, hemi: 0.55, hemiSky: 0xffc9a0, hemiGr: 0x5a4a45, exp: 0.95, night: 0.35, stars: 0.0 },
-      night: { top: 0x040a1e, hor: 0x121c34, fog: 0x0b1226, sun: [-0.3, 0.55, -0.4], sunCol: 0x8fa8ff, sunI: 0.35, hemi: 0.22, hemiSky: 0x45609a, hemiGr: 0x12121c, exp: 0.9, night: 1, stars: 1 },
+      day: { top: 0x3574c8, hor: 0xdde0d8, fog: 0xd6cfbd, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0, dust: 0xd9cbac, haze: 0.40 },
+      evening: { top: 0x3a4f8f, hor: 0xffa560, fog: 0xe0a070, sun: [0.85, 0.22, 0.3], sunCol: 0xffa050, sunI: 2.2, hemi: 0.55, hemiSky: 0xffc9a0, hemiGr: 0x5a4a45, exp: 0.95, night: 0.35, stars: 0.0, dust: 0xe0a878, haze: 0.44 },
+      night: { top: 0x040a1e, hor: 0x121c34, fog: 0x0b1226, sun: [-0.3, 0.55, -0.4], sunCol: 0x8fa8ff, sunI: 0.35, hemi: 0.22, hemiSky: 0x45609a, hemiGr: 0x12121c, exp: 0.9, night: 1, stars: 1, dust: 0x1b2438, haze: 0.22 },
     }[phase];
     this.phase = phase; this.P = P;
     const u = this.sky.material.uniforms; u.top.value.set(P.top); u.hor.value.set(P.hor); u.sunDir.value.set(...P.sun); u.sunCol.value.set(P.sunCol); u.stars.value = P.stars;
+    if (u.dust) { u.dust.value.set(P.dust); u.haze.value = P.haze; }
     this.sun.color.set(P.sunCol); this.sun.intensity = P.sunI; this.hemi.color.set(P.hemiSky); this.hemi.groundColor.set(P.hemiGr); this.hemi.intensity = P.hemi;
     this.fill.intensity = P.night * 0.85;
     this.bMat.emissiveIntensity = P.night * 0.9; if (this.shopMat) this.shopMat.emissiveIntensity = P.night * 1.15; this.lampHeadMat.emissiveIntensity = P.night * 2.2; this.glowMat.opacity = P.night;
