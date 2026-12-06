@@ -867,9 +867,24 @@ export class World {
       this.scene.add(g); this.stations.push({ x: sx, z: sz });
     };
     for (const [x, z, p] of chosen) {
-      // find a point on the segment and offset to the side clear of buildings
-      const a = p.xz; const k = Math.floor(a.length / 4) * 2; const dx = a[k + 2] - a[k], dz = a[k + 3] - a[k + 1]; const L = Math.hypot(dx, dz) || 1; const tx = dx / L, tz = dz / L; const w = ROAD_W[p.cls];
-      makeStation(x + (-tz) * (w / 2 + 9), z + tx * (w / 2 + 9), -Math.atan2(tz, tx));
+      // pull up beside the road, never over the asphalt: search a small patch around the
+      // candidate for a spot whose canopy centre clears the carriageway and any building
+      const ri0 = this.roadAt(x, z), s0 = ri0.seg;
+      let tx, tz, wd;
+      if (s0) { const dx0 = s0.x1 - s0.x0, dz0 = s0.z1 - s0.z0, L0 = Math.hypot(dx0, dz0) || 1; tx = dx0 / L0; tz = dz0 / L0; wd = s0.w || ROAD_W[p.cls] || 12; }
+      else { const a = p.xz; const k = Math.floor(a.length / 4) * 2; const dx0 = a[k + 2] - a[k], dz0 = a[k + 3] - a[k + 1], L0 = Math.hypot(dx0, dz0) || 1; tx = dx0 / L0; tz = dz0 / L0; wd = ROAD_W[p.cls]; }
+      let best = null, bestScore = -1e9;
+      for (const side of [1, -1]) for (let along = -60; along <= 60; along += 4) for (let extra = 0; extra <= 18; extra += 2) {
+        const off = wd / 2 + 9 + extra;
+        const sx = x + tx * along + (-tz) * off * side;
+        const sz = z + tz * along + tx * off * side;
+        const dd = this.roadAt(sx, sz).d; if (dd < 5 || dd > 11) continue;
+        if (this.collideCircle(sx, sz, 4.5)) continue;
+        const score = -Math.abs(dd - 7) - Math.abs(along) * 0.05 - extra * 0.05;
+        if (score > bestScore) { bestScore = score; best = [sx, sz]; }
+      }
+      if (!best) best = [x + (-tz) * (wd / 2 + 9), z + tx * (wd / 2 + 9)];
+      makeStation(best[0], best[1], -Math.atan2(tz, tx));
     }
     // one more just off the road near the spawn, so a new player can always reach fuel
     const sp = this.spawnPoint();
