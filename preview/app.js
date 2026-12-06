@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 02:05 v11p';
+const BUILD = '2026-12-07 02:35 v12p';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */

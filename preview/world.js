@@ -418,7 +418,7 @@ export class World {
     this.bMat = new THREE.MeshStandardMaterial({ map: dayTex, emissiveMap: litTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.92, vertexColors: true });
     const chunks = new Map();
     const shops = { pos: [], uv: [], nrm: [], idx: [] };
-    const place = (cx, cz, ang, w, d, h, col) => {
+    const place = (cx, cz, ang, w, d, h, col, simple) => {
       this.buildings.push({ x: cx, z: cz, a: ang, hw: w / 2, hd: d / 2, h });
       const bi = this.buildings.length - 1;
       const gx = Math.floor(cx / 60), gz = Math.floor(cz / 60); const k = gx * 100003 + gz; let l = this.bGrid.get(k); if (!l) this.bGrid.set(k, l = []); l.push(bi);
@@ -431,7 +431,8 @@ export class World {
       const dwnB = Math.hypot(cx, cz);
       const unfinished = r() < (dwnB < 2600 ? 0.22 : 0.12);
       if (unfinished) { c.setHex([0x8f4b39, 0x9c5540, 0xa8614a, 0x7d4234][Math.floor(r() * 4)]); }
-      const plinth = dwnB < 2400 && r() < 0.6;
+      const detail = !simple && dwnB < 900;
+      const plinth = detail && dwnB < 2400 && r() < 0.6;
       // quads go straight into the chunk buffer: same material, culled with the chunk
       const dq = (p0, p1, p2, p3, cc) => {
         const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
@@ -489,8 +490,8 @@ export class World {
             dq([Ax + nx * dep, yOut, Az + nz * dep], [Bx + nx * dep, yOut, Bz + nz * dep], [Bx + nx * dep, yOut - 0.3, Bz + nz * dep], [Ax + nx * dep, yOut - 0.3, Az + nz * dep], cc);
           }
 
-          if (floors >= 3 && r() < 0.6) {
-            const nb = Math.min(3, floors - 1);
+          if (detail && floors >= 3 && r() < 0.55) {
+            const nb = Math.min(2, floors - 1);
             const t0 = 0.08 + r() * 0.12, t1 = 0.92 - r() * 0.12;
             const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
             const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
@@ -531,7 +532,7 @@ export class World {
         }
       }
       // rooftop water tank: plastic cylinder on the roof, rotated with the building
-      if (r() < 0.5) {
+      if (detail && r() < 0.5) {
         const rad = 0.5 + r() * 0.22;
         const inset = Math.max(0, Math.min(w, d) / 2 - rad - 0.7);
         const lx = (r() - 0.5) * 2 * inset, lz = (r() - 0.5) * 2 * inset;
@@ -553,7 +554,9 @@ export class World {
       }
       return false;
     };
+    const skipBuild = (typeof location !== 'undefined' ? location.search : '').includes('nobuild');
     for (const p of this.polys) {
+      if (skipBuild) break;
       if (p.det !== 0) continue;
       if (p.cls === 0 && p.xz.length < 8) continue;
       const a = p.xz; const w = ROAD_W[p.cls];
@@ -563,8 +566,8 @@ export class World {
         const L = Math.hypot(x1 - x0, z1 - z0); if (L < 1) continue;
         const tx = (x1 - x0) / L, tz = (z1 - z0) / L; const ang = Math.atan2(tz, tx);
         const far = Math.hypot(p.xz[0], p.xz[1]) > 3200;
-        for (let s = carry; s < L; s += (far ? 18 : 10) + r() * (far ? 12 : 6)) {
-          if (far && r() < 0.18) continue;
+        for (let s = carry; s < L; s += (far ? 24 : 10) + r() * (far ? 16 : 6)) {
+          if (far && r() < 0.40) continue;
           for (const side of [-1, 1]) {
             if (r() < 0.05) continue;
             let bw = 7 + r() * 8, bd = 9 + r() * 7;
@@ -594,7 +597,7 @@ export class World {
               const bw2 = 6 + r() * 7, bd2 = 7 + r() * 6;
               if (!tooClose(bx, bz, Math.max(bw2, bd2) * 0.55 + 0.4)) {
                 const fl2 = 2 + Math.floor(r() * 5 * tall);
-                place(bx, bz, ang + (r() - 0.5) * 0.25, bw2, bd2, fl2 * 3.2, palette[Math.floor(r() * palette.length)]);
+                place(bx, bz, ang + (r() - 0.5) * 0.25, bw2, bd2, fl2 * 3.2, palette[Math.floor(r() * palette.length)], true);
               }
             }
           }
@@ -602,6 +605,10 @@ export class World {
         carry = (carry + L) % 10;
       }
     }
+    let _v = 0, _q = 0;
+    for (const ch of chunks.values()) { _v += ch.pos.length / 3; _q += ch.idx.length / 3; }
+    this.stats = { buildings: this.buildings.length, verts: Math.round(_v), tris: Math.round(_q), chunks: chunks.size, shops: shops.pos.length / 3 };
+    try { console.log('WORLDSTATS ' + JSON.stringify(this.stats)); } catch (e) {}
     if (shops.pos.length) {
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(shops.pos, 3));
