@@ -3,38 +3,87 @@ import * as THREE from './three.module.min.js';
 
 
 function shopTex() {
+  // real-looking Egyptian shop names, grouped by type, so signs read properly on the street
   const variants = [
-    { awn: '#c8102e', sign: '#f7d34a', txt: '#1a1a1a', glass: '#20160e', name: 'بقالة' },
-    { awn: '#1f6fb2', sign: '#ffffff', txt: '#0b2f6b', glass: '#101820', name: 'صيدلية' },
-    { awn: '#2f9d57', sign: '#f2f2f2', txt: '#124a2a', glass: '#1a1408', name: 'كافيه' },
-    { awn: '#e07b00', sign: '#fdf3d8', txt: '#3a2200', glass: '#1c1206', name: 'فرن' },
-    { awn: '#7b2fd9', sign: '#f6e9ff', txt: '#2c0b52', glass: '#141018', name: 'حلاق' },
-    { awn: '#8a8f98', sign: '#d9dde3', txt: '#20242b', glass: '#0f1216', name: 'ورشة' },
-    { awn: '#0f7d7d', sign: '#e6fffb', txt: '#04302e', glass: '#0c1616', name: 'مطعم' },
-    { awn: '#b8860b', sign: '#fff3c4', txt: '#2e2200', glass: '#171204', name: 'سوبر ماركت' },
-    { awn: '#c2185b', sign: '#fff0f6', txt: '#4a0a22', glass: '#170c10', name: 'ملابس' },
-    { awn: '#1565c0', sign: '#e8f2ff', txt: '#062a52', glass: '#0c1018', name: 'موبايلات' },
-    { awn: '#6d4c41', sign: '#fff6e6', txt: '#33200f', glass: '#150f08', name: 'عطارة' },
-    { awn: '#b71c1c', sign: '#ffe9e9', txt: '#4a0808', glass: '#1a0a0a', name: 'جزارة' },
-    { awn: '#00897b', sign: '#e9fffb', txt: '#053430', glass: '#0a1614', name: 'مكتبة' },
-    { awn: '#5e35b1', sign: '#f3ecff', txt: '#20084a', glass: '#120e18', name: 'كوافير' },
-    { awn: '#455a64', sign: '#eef3f6', txt: '#1a252b', glass: '#0d1214', name: 'بطاريات' },
-    { awn: '#ef6c00', sign: '#fff4e3', txt: '#3d1c00', glass: '#181006', name: 'أجهزة كهربائية' },
+    { awn: '#c8102e', sign: '#f7d34a', txt: '#1a1a1a', glass: '#20160e', name: 'بقالة الحاج سيد' },
+    { awn: '#c8102e', sign: '#fdf6df', txt: '#3a1010', glass: '#1c1408', name: 'بقالة النور' },
+    { awn: '#b8860b', sign: '#fff3c4', txt: '#2e2200', glass: '#171204', name: 'سوبر ماركت المدينة' },
+    { awn: '#b8860b', sign: '#fffaf0', txt: '#33260a', glass: '#171204', name: 'سوبر ماركت الأمانة' },
+    { awn: '#1f6fb2', sign: '#ffffff', txt: '#0b2f6b', glass: '#101820', name: 'صيدلية النور' },
+    { awn: '#1f6fb2', sign: '#eaf4ff', txt: '#0b2f6b', glass: '#101820', name: 'صيدلية الشفاء' },
+    { awn: '#1f6fb2', sign: '#f4fbff', txt: '#123a6b', glass: '#101820', name: 'صيدلية العزبي' },
+    { awn: '#2f9d57', sign: '#f2f2f2', txt: '#124a2a', glass: '#1a1408', name: 'كافيه الأصيل' },
+    { awn: '#2f9d57', sign: '#f7fff7', txt: '#0f4023', glass: '#1a1408', name: 'كافيه النخيل' },
+    { awn: '#0f7d7d', sign: '#e6fffb', txt: '#04302e', glass: '#0c1616', name: 'مطعم البركة' },
+    { awn: '#0f7d7d', sign: '#eefcfa', txt: '#04302e', glass: '#0c1616', name: 'مطعم الشرق' },
+    { awn: '#e07b00', sign: '#fdf3d8', txt: '#3a2200', glass: '#1c1206', name: 'فرن التوفيق' },
+    { awn: '#e07b00', sign: '#fff6e3', txt: '#3a2200', glass: '#1c1206', name: 'فرن الحرمين' },
+    { awn: '#e07b00', sign: '#fff8e8', txt: '#3a2200', glass: '#1c1206', name: 'مخبز الصفا' },
+    { awn: '#7b2fd9', sign: '#f6e9ff', txt: '#2c0b52', glass: '#141018', name: 'حلاق النخبة' },
+    { awn: '#7b2fd9', sign: '#f8f0ff', txt: '#2c0b52', glass: '#141018', name: 'حلاق الأمل' },
+    { awn: '#8a8f98', sign: '#d9dde3', txt: '#20242b', glass: '#0f1216', name: 'ورشة الأمانة' },
+    { awn: '#8a8f98', sign: '#e4e8ee', txt: '#20242b', glass: '#0f1216', name: 'ورشة النصر' },
+    { awn: '#8a8f98', sign: '#dfe4ea', txt: '#20242b', glass: '#0f1216', name: 'خراطة المحمدي' },
+    { awn: '#00897b', sign: '#e9fffb', txt: '#053430', glass: '#0a1614', name: 'مكتبة الرسالة' },
+    { awn: '#00897b', sign: '#eefcfa', txt: '#053430', glass: '#0a1614', name: 'مكتبة النهضة' },
+    { awn: '#b71c1c', sign: '#ffe9e9', txt: '#4a0808', glass: '#1a0a0a', name: 'جزارة البركة' },
+    { awn: '#b71c1c', sign: '#fff0f0', txt: '#4a0808', glass: '#1a0a0a', name: 'جزارة الحاج رجب' },
+    { awn: '#6d4c41', sign: '#fff6e6', txt: '#33200f', glass: '#150f08', name: 'عطارة الشفاء' },
+    { awn: '#6d4c41', sign: '#fff8ec', txt: '#33200f', glass: '#150f08', name: 'عطارة ابن سينا' },
+    { awn: '#5e35b1', sign: '#f3ecff', txt: '#20084a', glass: '#120e18', name: 'كوافير ليلى' },
+    { awn: '#5e35b1', sign: '#f6f0ff', txt: '#20084a', glass: '#120e18', name: 'كوافير سارة' },
+    { awn: '#1565c0', sign: '#e8f2ff', txt: '#062a52', glass: '#0c1018', name: 'موبايلات السلام' },
+    { awn: '#1565c0', sign: '#eef6ff', txt: '#062a52', glass: '#0c1018', name: 'موبايلات الفتح' },
+    { awn: '#ef6c00', sign: '#fff4e3', txt: '#3d1c00', glass: '#181006', name: 'أجهزة كهربائية المصطفى' },
+    { awn: '#ef6c00', sign: '#fff6e8', txt: '#3d1c00', glass: '#181006', name: 'أجهزة كهربائية النور' },
+    { awn: '#455a64', sign: '#eef3f6', txt: '#1a252b', glass: '#0d1214', name: 'بطاريات النور' },
+    { awn: '#455a64', sign: '#f0f5f8', txt: '#1a252b', glass: '#0d1214', name: 'بطاريات الشرق' },
+    { awn: '#c2185b', sign: '#fff0f6', txt: '#4a0a22', glass: '#170c10', name: 'ملابس الأمل' },
+    { awn: '#c2185b', sign: '#fff4f8', txt: '#4a0a22', glass: '#170c10', name: 'ملابس البنات' },
+    { awn: '#c2185b', sign: '#fff0f6', txt: '#4a0a22', glass: '#170c10', name: 'أزياء سارة' },
+    { awn: '#00695c', sign: '#e8fffb', txt: '#04302e', glass: '#0a1614', name: 'أسماك البحيرة' },
+    { awn: '#00695c', sign: '#eefcfa', txt: '#04302e', glass: '#0a1614', name: 'فواكه وخضار النور' },
+    { awn: '#2e7d32', sign: '#f1fff1', txt: '#123d12', glass: '#0c160c', name: 'خضار الأمانة' },
+    { awn: '#2e7d32', sign: '#f4fff4', txt: '#123d12', glass: '#0c160c', name: 'فاكهة الصفا' },
+    { awn: '#8d6e63', sign: '#fff7ee', txt: '#33220f', glass: '#150f08', name: 'أدوات منزلية المدينة' },
+    { awn: '#8d6e63', sign: '#fffaf2', txt: '#33220f', glass: '#150f08', name: 'أواني الشعب' },
+    { awn: '#546e7a', sign: '#eef5f8', txt: '#1a252b', glass: '#0d1214', name: 'حداد الأمانة' },
+    { awn: '#546e7a', sign: '#f0f6f9', txt: '#1a252b', glass: '#0d1214', name: 'نجارة النصر' },
+    { awn: '#0277bd', sign: '#e9f5ff', txt: '#062a52', glass: '#0c1018', name: 'كمبيوتر النهضة' },
+    { awn: '#0277bd', sign: '#eef8ff', txt: '#062a52', glass: '#0c1018', name: 'خدمات نت المدينة' },
+    { awn: '#ad1457', sign: '#fff1f7', txt: '#4a0a22', glass: '#170c10', name: 'حلويات الأصيل' },
+    { awn: '#ad1457', sign: '#fff4f9', txt: '#4a0a22', glass: '#170c10', name: 'حلويات الشرق' },
+    { awn: '#f9a825', sign: '#3a2a00', txt: '#fffbe8', glass: '#171204', name: 'عصائر البركة' },
+    { awn: '#f9a825', sign: '#3a2a00', txt: '#fffbe8', glass: '#171204', name: 'عصير الشفاء' },
+    { awn: '#37474f', sign: '#eceff1', txt: '#1a252b', glass: '#0d1214', name: 'قطع غيار السيد' },
+    { awn: '#37474f', sign: '#eff2f4', txt: '#1a252b', glass: '#0d1214', name: 'إطارات السلام' },
+    { awn: '#00695c', sign: '#e8fffb', txt: '#04302e', glass: '#0a1614', name: 'مطعم السمك' },
+    { awn: '#558b2f', sign: '#f6ffe8', txt: '#243d0c', glass: '#0c160c', name: 'بقالة الأمانة' },
+    { awn: '#6a1b9a', sign: '#f6ecff', txt: '#2c0b52', glass: '#141018', name: 'تجميل رنا' },
+    { awn: '#283593', sign: '#eaefff', txt: '#0b1a52', glass: '#0c1018', name: 'صرافة النور' },
+    { awn: '#00838f', sign: '#e6fbff', txt: '#04303a', glass: '#0a1614', name: 'مكتبة الأمل' },
+    { awn: '#bf360c', sign: '#fff0e8', txt: '#3d1400', glass: '#180a06', name: 'مشويات الشرق' },
+    { awn: '#bf360c', sign: '#fff3ec', txt: '#3d1400', glass: '#180a06', name: 'كشري التوفيق' },
+    { awn: '#4527a0', sign: '#f2eeff', txt: '#20084a', glass: '#120e18', name: 'تعليم قيادة المدينة' },
+    { awn: '#1b5e20', sign: '#eeffef', txt: '#0d3a12', glass: '#0c160c', name: 'بذور ومبيدات الصفا' },
+    { awn: '#4e342e', sign: '#fff8f0', txt: '#2a1a12', glass: '#150f08', name: 'مفاتيح وشماريخ' },
+    { awn: '#1565c0', sign: '#eaf3ff', txt: '#062a52', glass: '#0c1018', name: 'أكسسوارات موبايل الأمل' },
   ];
-  const CW = 256, CH = 256, COLS = 4, ROWS = 4;
+  const CW = 256, CH = 256, COLS = 8, ROWS = 8;
   const c = document.createElement('canvas'); c.width = CW * COLS; c.height = CH * ROWS;
   const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
   variants.forEach((v, i) => {
     const ox = (i % COLS) * CW, oy = Math.floor(i / COLS) * CH;
     x.save(); x.translate(ox, oy);
     x.fillStyle = '#2a2620'; x.fillRect(0, 0, CW, CH);
-    // sign band with Arabic shop-type name
     x.fillStyle = v.sign; x.fillRect(0, 0, CW, 74);
-    x.fillStyle = v.txt; x.font = 'bold 40px "Noto Naskh Arabic", Tahoma, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText(v.name, CW / 2, 40);
+    // name sized to fit the band
+    let fs = 42; const nm = v.name;
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    do { x.font = 'bold ' + fs + 'px "Noto Naskh Arabic", Tahoma, sans-serif'; fs -= 2; } while (x.measureText(nm).width > CW - 18 && fs > 18);
+    x.fillStyle = v.txt; x.fillText(nm, CW / 2, 38);
     x.fillStyle = v.awn; x.fillRect(0, 74, CW, 16);
-    for (let s = 0; s < 8; s++) { x.fillStyle = s % 2 ? v.awn : '#f4f1e6'; x.fillRect(s * 32, 90, 32, 18); }
-    // glazing with warm interior
+    for (let q = 0; q < 8; q++) { x.fillStyle = q % 2 ? v.awn : '#f4f1e6'; x.fillRect(q * 32, 90, 32, 18); }
     const g = x.createLinearGradient(0, 108, 0, CH); g.addColorStop(0, v.glass); g.addColorStop(0.55, '#241a10'); g.addColorStop(1, '#0d0b08');
     x.fillStyle = g; x.fillRect(10, 108, CW - 20, CH - 120);
     x.fillStyle = 'rgba(255,214,150,0.5)';
@@ -45,7 +94,7 @@ function shopTex() {
     x.restore();
   });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return { tex: t, cols: COLS, rows: ROWS, count: variants.length };
+  return { tex: t, cols: COLS, rows: ROWS, count: variants.length, awn: variants.map((v) => v.awn) };
 }
 
 export const ROAD_W = [14, 10, 8, 5.6];
@@ -65,9 +114,23 @@ function asphaltTex(marked) {
     x.fillStyle = marked ? '#34363b' : '#3b3c40'; x.fillRect(0, 0, w, h);
     const r = rng(marked ? 7 : 9);
     for (let i = 0; i < 5200; i++) { const v = 40 + r() * 40; x.fillStyle = `rgba(${v},${v},${v + 4},${0.25 + r() * 0.3})`; x.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); }
+    for (let i = 0; i < 7; i++) {
+      const px = r() * w, py = r() * h, pw = 22 + r() * 70, ph = 16 + r() * 54;
+      x.fillStyle = `rgba(${26 + r() * 14},${26 + r() * 14},${30 + r() * 14},0.55)`; x.fillRect(px, py, pw, ph);
+      x.strokeStyle = 'rgba(20,20,22,0.7)'; x.lineWidth = 2; x.strokeRect(px, py, pw, ph);
+    }
+    for (let i = 0; i < 14; i++) {
+      x.strokeStyle = `rgba(18,18,20,${0.35 + r() * 0.3})`; x.lineWidth = 1 + r(); x.beginPath();
+      let cx2 = r() * w, cy2 = r() * h; x.moveTo(cx2, cy2);
+      for (let q = 0; q < 5; q++) { cx2 += (r() - 0.5) * 30; cy2 += (r() - 0.5) * 30; x.lineTo(cx2, cy2); }
+      x.stroke();
+    }
+    for (let i = 0; i < 9; i++) { const ox = r() * w, oy = r() * h, rad = 5 + r() * 14; const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, rad); g2.addColorStop(0, 'rgba(12,12,14,0.42)'); g2.addColorStop(1, 'rgba(12,12,14,0)'); x.fillStyle = g2; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill(); }
+    x.fillStyle = 'rgba(150,146,138,0.10)'; x.fillRect(w * 0.16, 0, w * 0.16, h); x.fillRect(w * 0.68, 0, w * 0.16, h);
     if (marked) {
-      x.fillStyle = '#e8e6dc'; x.fillRect(w * 0.035, 0, 4, h); x.fillRect(w * 0.965 - 4, 0, 4, h);
-      x.fillStyle = '#f0c420'; x.fillRect(w * 0.5 - 2, 0, 4, h * 0.55);
+      x.fillStyle = 'rgba(232,230,220,0.72)'; x.fillRect(w * 0.035, 0, 4, h); x.fillRect(w * 0.965 - 4, 0, 4, h);
+      x.fillStyle = 'rgba(240,196,32,0.62)'; x.fillRect(w * 0.5 - 2, 0, 4, h * 0.55);
+      for (let i = 0; i < 16; i++) { x.fillStyle = `rgba(${52 + r() * 18},${52 + r() * 18},${54 + r() * 18},${0.25 + r() * 0.45})`; x.fillRect(w * (0.2 + r() * 0.6), r() * h, 5 + r() * 26, 4 + r() * 20); }
     } else {
       x.fillStyle = 'rgba(180,170,150,0.18)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h);
     }
@@ -75,9 +138,23 @@ function asphaltTex(marked) {
 }
 function groundTex() {
   return canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#8a8a5a'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#b3a184'; x.fillRect(0, 0, w, h);
     const r = rng(3);
-    for (let i = 0; i < 9000; i++) { const g = r(); x.fillStyle = g < 0.5 ? `rgba(110,128,60,${0.25 + r() * 0.3})` : `rgba(160,140,95,${0.25 + r() * 0.3})`; x.fillRect(r() * w, r() * h, 2 + r() * 5, 2 + r() * 5); }
+    // broad dirt / dust patches
+    for (let i = 0; i < 260; i++) {
+      const cx = r() * w, cy = r() * h, rad = 8 + r() * 44;
+      const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      const tone = r();
+      const col = tone < 0.4 ? '176,160,132' : tone < 0.7 ? '150,132,104' : '196,186,166';
+      g.addColorStop(0, `rgba(${col},${0.10 + r() * 0.22})`); g.addColorStop(1, `rgba(${col},0)`);
+      x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill();
+    }
+    // gravel and grit
+    for (let i = 0; i < 14000; i++) { const v = 120 + r() * 90; x.fillStyle = `rgba(${v},${v - 8},${v - 26},${0.16 + r() * 0.34})`; x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
+    // sparse dry grass clumps
+    for (let i = 0; i < 900; i++) { const g2 = r(); if (g2 > 0.55) continue; x.fillStyle = `rgba(${104 + r() * 30},${110 + r() * 26},${58 + r() * 22},${0.18 + r() * 0.26})`; const px = r() * w, py = r() * h; x.fillRect(px, py, 2 + r() * 6, 2 + r() * 5); }
+    // cracked concrete / plaster debris
+    for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${200 + r() * 40},${196 + r() * 40},${186 + r() * 40},${0.12 + r() * 0.2})`; x.fillRect(r() * w, r() * h, 3 + r() * 12, 2 + r() * 7); }
   }, true);
 }
 function facadeTex() {
@@ -86,10 +163,39 @@ function facadeTex() {
     const r = rng(lit ? 11 : 5);
     for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 4; cx++) {
       const px = cx * 64 + 14, py = cy * 128 + 30;
-      if (lit) { if (r() < 0.45) { x.fillStyle = r() < 0.7 ? '#ffd890' : '#bfe0ff'; x.fillRect(px, py, 36, 56); } }
-      else { x.fillStyle = '#4a5560'; x.fillRect(px, py, 36, 56); x.fillStyle = '#9fb3c4'; x.fillRect(px + 2, py + 2, 32, 22); x.fillStyle = '#c9cdd2'; x.fillRect(px - 4, py + 56, 44, 5); }
+      if (lit) {
+        const on = r();
+        if (on < 0.45) {
+          x.fillStyle = on < 0.30 ? '#ffd890' : on < 0.40 ? '#ffe9c0' : '#bfe0ff';
+          x.fillRect(px, py, 36, 56);
+          // curtain / blind shadow inside lit window
+          x.fillStyle = 'rgba(90,60,20,0.35)'; x.fillRect(px, py, 36, 6 + r() * 14);
+          x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(px + 2, py + 2, 14, 20);
+        }
+      } else {
+        // recessed frame, glass with sky reflection, sill with drip stain
+        x.fillStyle = '#39424b'; x.fillRect(px - 4, py - 4, 44, 64);
+        x.fillStyle = '#48525d'; x.fillRect(px, py, 36, 56);
+        x.fillStyle = '#a8bccc'; x.fillRect(px + 2, py + 2, 32, 21);
+        x.fillStyle = '#6c7a86'; x.fillRect(px + 2, py + 25, 32, 29);
+        x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(px + 4, py + 3, 12, 19);
+        x.fillStyle = '#3f474f'; x.fillRect(px + 16, py, 3, 56);
+        x.fillStyle = '#d3d6d9'; x.fillRect(px - 6, py + 55, 48, 5);
+        x.fillStyle = 'rgba(60,55,45,0.16)'; x.fillRect(px - 4, py + 60, 44, 10 + r() * 18);
+        // occasional closed shutter / mashrabiya screen
+        if (r() < 0.16) { x.fillStyle = '#8b8f7e'; x.fillRect(px, py, 36, 56); x.fillStyle = 'rgba(40,44,36,0.45)'; for (let q = 0; q < 12; q++) x.fillRect(px, py + q * 4.6, 36, 2); }
+        // AC unit beside the window
+        if (r() < 0.4) { const ay = py + 24 + r() * 20; x.fillStyle = '#cfd2cc'; x.fillRect(px + 38, ay, 18, 12); x.fillStyle = '#9aa09a'; x.fillRect(px + 39, ay + 2, 16, 8); x.fillStyle = 'rgba(70,70,66,0.5)'; x.fillRect(px + 38, ay + 12, 18, 2); }
+        // laundry line under the window
+        if (r() < 0.22) { x.strokeStyle = 'rgba(90,80,70,0.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px - 2, py + 70); x.lineTo(px + 38, py + 68); x.stroke(); for (let q = 0; q < 3; q++) { x.fillStyle = ['#dfe6ee', '#d96a5a', '#7f9fc0'][Math.floor(r() * 3)]; x.fillRect(px + 4 + q * 11, py + 69, 6, 9); } }
+      }
     }
-    if (!lit) { x.fillStyle = 'rgba(0,0,0,0.07)'; for (let i = 0; i < 600; i++) x.fillRect(r() * w, r() * h, 2, 2 + r() * 8); }
+    if (!lit) {
+      x.fillStyle = 'rgba(0,0,0,0.07)'; for (let i = 0; i < 700; i++) x.fillRect(r() * w, r() * h, 2, 2 + r() * 8);
+      // plaster patches and grime streaks running down the wall
+      for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(${150 + r() * 60},${144 + r() * 56},${130 + r() * 50},${0.10 + r() * 0.16})`; x.fillRect(r() * w, r() * h, 6 + r() * 40, 6 + r() * 30); }
+      for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(70,64,54,${0.05 + r() * 0.09})`; x.fillRect(r() * w, r() * h, 2 + r() * 5, 20 + r() * 70); }
+    }
   };
   return [canvasTex(256, 256, draw(false), true), canvasTex(256, 256, draw(true), true)];
 }
@@ -204,9 +310,10 @@ export class World {
   }
 
   buildBuildings() {
+    const AWNINGS = false;
     const r = rng(42);
     const [dayTex, litTex] = facadeTex();
-    const palette = [0xd9c9a3, 0xcdb78f, 0xe2d6bd, 0xb9a98a, 0xc7a77a, 0xe8dcc6, 0xb48a6a, 0xa8a699, 0xd8b48a, 0xc9d1c4, 0xe5c9b0, 0x9fb0b8];
+    const palette = [0xd9c9a3, 0xcdb78f, 0xe2d6bd, 0xb9a98a, 0xc7a77a, 0xe8dcc6, 0xb48a6a, 0xa8a699, 0xd8b48a, 0xc9d1c4, 0xe5c9b0, 0x9fb0b8, 0xeae4d6, 0xa9a49a, 0x8f4b39, 0x9c5540, 0xb06a4c, 0xd6cfc0];
     this.bMat = new THREE.MeshStandardMaterial({ map: dayTex, emissiveMap: litTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.92, vertexColors: true });
     const chunks = new Map();
     const shops = { pos: [], uv: [], nrm: [], idx: [] };
@@ -220,6 +327,29 @@ export class World {
       const cs = Math.cos(ang), sn = Math.sin(ang);
       const hw = w / 2, hd = d / 2;
       const c = new THREE.Color(col);
+      const dwnB = Math.hypot(cx, cz);
+      const unfinished = r() < (dwnB < 2600 ? 0.22 : 0.12);
+      if (unfinished) { c.setHex([0x8f4b39, 0x9c5540, 0xa8614a, 0x7d4234][Math.floor(r() * 4)]); }
+      const plinth = dwnB < 2400 && r() < 0.6;
+      // quads go straight into the chunk buffer: same material, culled with the chunk
+      const dq = (p0, p1, p2, p3, cc) => {
+        const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+        const vx = p3[0] - p0[0], vy = p3[1] - p0[1], vz = p3[2] - p0[2];
+        let nx2 = uy * vz - uz * vy, ny2 = uz * vx - ux * vz, nz2 = ux * vy - uy * vx;
+        const l2 = Math.hypot(nx2, ny2, nz2) || 1; nx2 /= l2; ny2 /= l2; nz2 /= l2;
+        const b2 = ch.pos.length / 3;
+        for (const q of [p0, p1, p2, p3]) { ch.pos.push(q[0], q[1], q[2]); ch.nrm.push(nx2, ny2, nz2); ch.uv.push(0.015, 0.015); ch.col.push(cc[0], cc[1], cc[2]); }
+        ch.idx.push(b2, b2 + 1, b2 + 2, b2, b2 + 2, b2 + 3);
+      };
+      const dbox = (ax2, az2, bx2, bz2, nx2, nz2, y0, y1, d0, d1, cc) => {
+        const A0 = [ax2 + nx2 * d0, az2 + nz2 * d0], B0 = [bx2 + nx2 * d0, bz2 + nz2 * d0];
+        const A1 = [ax2 + nx2 * d1, az2 + nz2 * d1], B1 = [bx2 + nx2 * d1, bz2 + nz2 * d1];
+        dq([A0[0], y1, A0[1]], [B0[0], y1, B0[1]], [B1[0], y1, B1[1]], [A1[0], y1, A1[1]], cc);
+        dq([A1[0], y0, A1[1]], [B1[0], y0, B1[1]], [B0[0], y0, B0[1]], [A0[0], y0, A0[1]], cc);
+        dq([A1[0], y0, A1[1]], [B1[0], y0, B1[1]], [B1[0], y1, B1[1]], [A1[0], y1, A1[1]], cc);
+        dq([A0[0], y0, A0[1]], [A1[0], y0, A1[1]], [A1[0], y1, A1[1]], [A0[0], y1, A0[1]], cc);
+        dq([B1[0], y0, B1[1]], [B0[0], y0, B0[1]], [B0[0], y1, B0[1]], [B1[0], y1, B1[1]], cc);
+      };
       // 4 side faces + roof
       const corner = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
       const wp = corner.map(([x, z]) => [cx + x * cs - z * sn, cz + x * sn + z * cs]);
@@ -241,9 +371,36 @@ export class World {
           const cell = Math.floor(r() * this.shop.count);
           const cu = (cell % this.shop.cols) / this.shop.cols, cv = Math.floor(cell / this.shop.cols) / this.shop.rows;
           const su = 1 / this.shop.cols, sv = 1 / this.shop.rows, rep = Math.max(1, Math.round(len / 7));
-          shops.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
+          const cross = (b[0] - a[0]) * nz - (b[1] - a[1]) * nx;
+          if (cross < 0) shops.uv.push(cu + su * rep, 1 - cv - sv, cu, 1 - cv - sv, cu, 1 - cv, cu + su * rep, 1 - cv);
+          else shops.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
           for (let q = 0; q < 4; q++) shops.nrm.push(fcx / fl, 0, fcz / fl);
           shops.idx.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
+
+          const awR = r();
+          if (AWNINGS && awR < 0.72) {
+            const ac = new THREE.Color(this.shop.awn[cell % this.shop.awn.length]);
+            const t0 = 0.03, t1 = 0.97, dep = 1.15 + r() * 0.5, yTop = gh + 0.55, yOut = yTop - 0.45;
+            const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
+            const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
+            const cc = [ac.r * 0.85, ac.g * 0.85, ac.b * 0.85];
+            dq([Ax, yTop, Az], [Bx, yTop, Bz], [Bx + nx * dep, yOut, Bz + nz * dep], [Ax + nx * dep, yOut, Az + nz * dep], cc);
+            dq([Ax + nx * dep, yOut, Az + nz * dep], [Bx + nx * dep, yOut, Bz + nz * dep], [Bx + nx * dep, yOut - 0.3, Bz + nz * dep], [Ax + nx * dep, yOut - 0.3, Az + nz * dep], cc);
+          }
+
+          if (floors >= 3 && r() < 0.6) {
+            const nb = Math.min(3, floors - 1);
+            const t0 = 0.08 + r() * 0.12, t1 = 0.92 - r() * 0.12;
+            const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
+            const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
+            const bc = [c.r * 0.98, c.g * 0.97, c.b * 0.94];
+            const pc = [c.r * 1.02, c.g * 1.0, c.b * 0.96];
+            for (let f = 1; f <= nb; f++) {
+              const y = 3.2 * f;
+              dbox(Ax, Az, Bx, Bz, nx, nz, y - 0.2, y + 0.02, 0, 0.95, bc);
+              dbox(Ax, Az, Bx, Bz, nx, nz, y + 0.02, y + 0.95, 0.8, 0.95, pc);
+            }
+          }
         }
         ch.pos.push(a[0], 0, a[1], b[0], 0, b[1], b[0], h, b[1], a[0], h, a[1]);
         const u1 = len / 12, v1 = floors / 2;
@@ -254,27 +411,36 @@ export class World {
       const base = ch.pos.length / 3;
       for (const q of wp) { ch.pos.push(q[0], h, q[1]); ch.nrm.push(0, 1, 0); ch.uv.push(0.02, 0.02); ch.col.push(c.r * 0.55, c.g * 0.55, c.b * 0.55); }
       ch.idx.push(base, base + 3, base + 2, base, base + 2, base + 1);
-      // parapet / water tank hint
-      if (r() < 0.45) {
-        // rooftop water tank, kept inside the roof and rotated with the building
-        const lx = (r() - 0.5) * Math.max(0, w - 2.4), lz = (r() - 0.5) * Math.max(0, d - 2.4);
-        const tx = cx + lx * cs - lz * sn, tz = cz + lx * sn + lz * cs;
-        const s2 = Math.min(1.1, Math.min(w, d) * 0.18), th = h + 1.3 + r() * 0.5;
-        const pts = [[-s2, -s2], [s2, -s2], [s2, s2], [-s2, s2]];
+      if (plinth) {
+        const tc2 = [c.r * 0.42, c.g * 0.40, c.b * 0.40];
         for (let f = 0; f < 4; f++) {
-          const a = pts[f], b = pts[(f + 1) % 4];
-          const ax = tx + a[0] * cs - a[1] * sn, az = tz + a[0] * sn + a[1] * cs;
-          const bx2 = tx + b[0] * cs - b[1] * sn, bz2 = tz + b[0] * sn + b[1] * cs;
-          const ex = bx2 - ax, ez = bz2 - az; const el = Math.hypot(ex, ez) || 1;
-          const nx = ez / el, nz = -ex / el; const bb = ch.pos.length / 3;
-          ch.pos.push(ax, h, az, bx2, h, bz2, bx2, th, bz2, ax, th, az);
-          ch.uv.push(0.01, 0.01, 0.02, 0.01, 0.02, 0.02, 0.01, 0.02);
-          for (let q = 0; q < 4; q++) { ch.nrm.push(nx, 0, nz); ch.col.push(0.34, 0.34, 0.36); }
-          ch.idx.push(bb, bb + 1, bb + 2, bb, bb + 2, bb + 3);
+          const a2 = wp[f], b2 = wp[(f + 1) % 4];
+          const fcx2 = (a2[0] + b2[0]) / 2 - cx, fcz2 = (a2[1] + b2[1]) / 2 - cz; const fl2 = Math.hypot(fcx2, fcz2) || 1;
+          const ox2 = (fcx2 / fl2) * 0.05, oz2 = (fcz2 / fl2) * 0.05;
+          dq([a2[0] + ox2, 0, a2[1] + oz2], [b2[0] + ox2, 0, b2[1] + oz2], [b2[0] + ox2, 1.05, b2[1] + oz2], [a2[0] + ox2, 1.05, a2[1] + oz2], tc2);
         }
-        const capBase = ch.pos.length / 3;
-        for (const q of pts) { const qx = tx + q[0] * cs - q[1] * sn, qz = tz + q[0] * sn + q[1] * cs; ch.pos.push(qx, th, qz); ch.nrm.push(0, 1, 0); ch.uv.push(0.02, 0.02); ch.col.push(0.3, 0.3, 0.32); }
-        ch.idx.push(capBase, capBase + 3, capBase + 2, capBase, capBase + 2, capBase + 1);
+      }
+      if (unfinished) {
+        const rc = [0.30, 0.19, 0.12];
+        for (let f = 0; f < 4; f++) {
+          const q2 = wp[f];
+          const hgt2 = 0.75 + r() * 0.5, wd = 0.055;
+          dq([q2[0] - wd, h, q2[1]], [q2[0] + wd, h, q2[1]], [q2[0] + wd, h + hgt2, q2[1]], [q2[0] - wd, h + hgt2, q2[1]], rc);
+          dq([q2[0], h, q2[1] - wd], [q2[0], h, q2[1] + wd], [q2[0], h + hgt2, q2[1] + wd], [q2[0], h + hgt2, q2[1] - wd], rc);
+        }
+      }
+      // rooftop water tank: plastic cylinder on the roof, rotated with the building
+      if (r() < 0.5) {
+        const rad = 0.5 + r() * 0.22;
+        const inset = Math.max(0, Math.min(w, d) / 2 - rad - 0.7);
+        const lx = (r() - 0.5) * 2 * inset, lz = (r() - 0.5) * 2 * inset;
+        const tx = cx + lx * cs - lz * sn, tz = cz + lx * sn + lz * cs;
+        const y0 = h + 0.12, y1 = h + 1.0 + r() * 0.3;
+        const tc = r() < 0.45 ? [0.86, 0.86, 0.84] : r() < 0.7 ? [0.22, 0.30, 0.44] : [0.14, 0.14, 0.15];
+        const sides = 8;
+        const pt = (k) => { const an = (k / sides) * Math.PI * 2; const px2 = Math.cos(an) * rad, pz2 = Math.sin(an) * rad; return [tx + px2 * cs - pz2 * sn, tz + px2 * sn + pz2 * cs]; };
+        for (let f = 0; f < sides; f++) { const A = pt(f), B = pt(f + 1); dq([A[0], y0, A[1]], [B[0], y0, B[1]], [B[0], y1, B[1]], [A[0], y1, A[1]], tc); }
+        for (let f = 0; f < sides; f++) { const A = pt(f), B = pt(f + 1); dq([tx, y1, tz], [A[0], y1, A[1]], [B[0], y1, B[1]], [tx, y1, tz], tc); }
       }
     };
     const tooClose = (x, z, rad) => {
@@ -383,7 +549,10 @@ export class World {
         const L = Math.hypot(x1 - x0, z1 - z0); if (L < 1) continue; const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
         for (let s = (35 - acc % 35) % 35; s < L; s += 35) {
           const side = Math.floor((acc + s) / 35) % 2 ? 1 : -1;
-          const off = w / 2 + 1.5; lampPos.push([x0 + tx * s + (-tz) * off * side, z0 + tz * s + tx * off * side, Math.atan2(-tz * side, -tx * side)]);
+          const off = w / 2 + 2.4;
+          const lx2 = x0 + tx * s + (-tz) * off * side, lz2 = z0 + tz * s + tx * off * side;
+          if (this.roadAt(lx2, lz2).d < 1.1) continue;   // never on any carriageway, junctions included
+          lampPos.push([lx2, lz2, Math.atan2(-tz * side, -tx * side)]);
         }
         acc += L;
       }
@@ -411,10 +580,18 @@ export class World {
     const chunkBy = (arr, size) => { const mp = new Map(); for (const a of arr) { const k = Math.floor(a[0] / size) * 1000 + Math.floor(a[1] / size); let l = mp.get(k); if (!l) mp.set(k, l = []); l.push(a); } return [...mp.values()]; };
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: 0.6, metalness: 0.6 });
     this.lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, emissive: 0xffd9a0, emissiveIntensity: 0 });
+    this.lampItems = []; this.lampHidden = new Set(); this.lampGrid = new Map();
     for (const grp of chunkBy(lampPos, 500)) {
       const mp = new THREE.InstancedMesh(poleG, poleMat, grp.length), ma = new THREE.InstancedMesh(armG, poleMat, grp.length), mh = new THREE.InstancedMesh(headG, this.lampHeadMat, grp.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(1, 1, 1), ps = new THREE.Vector3();
-      grp.forEach(([x, z, ang], i) => { q.setFromAxisAngle(up, Math.PI / 2 - ang); ps.set(x, 0, z); m4.compose(ps, q, sc); mp.setMatrixAt(i, m4); ma.setMatrixAt(i, m4); mh.setMatrixAt(i, m4); });
+      grp.forEach(([x, z, ang], i) => {
+        q.setFromAxisAngle(up, Math.PI / 2 - ang); ps.set(x, 0, z); m4.compose(ps, q, sc);
+        const base = m4.clone(); mp.setMatrixAt(i, base); ma.setMatrixAt(i, base); mh.setMatrixAt(i, base);
+        const k = this.lampItems.length;
+        this.lampItems.push({ x, z, meshes: [mp, ma, mh], i, base });
+        const gkey = Math.floor(x / 24) * 100003 + Math.floor(z / 24);
+        let lg = this.lampGrid.get(gkey); if (!lg) this.lampGrid.set(gkey, lg = []); lg.push(k);
+      });
       for (const m of [mp, ma, mh]) { m.castShadow = false; m.computeBoundingSphere(); this.scene.add(m); }
     }
     // ground light pools (night only)
@@ -427,8 +604,8 @@ export class World {
       mg.computeBoundingSphere(); this.scene.add(mg);
     }
     // trees
-    const trunkG = new THREE.CylinderGeometry(0.16, 0.24, 2.6, 6); trunkG.translate(0, 1.3, 0);
-    const crownG = new THREE.IcosahedronGeometry(1.9, 1); crownG.scale(1, 0.85, 1); crownG.translate(0, 3.9, 0);
+    const trunkG = new THREE.CylinderGeometry(0.30, 0.42, 3.0, 6); trunkG.translate(0, 1.5, 0);
+    const crownG = new THREE.IcosahedronGeometry(2.0, 1); crownG.scale(1, 0.82, 1); crownG.translate(0, 3.35, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 });
     const leafMat = new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.9, flatShading: true });
     for (const grp of chunkBy(treePos, 500)) {
@@ -438,7 +615,7 @@ export class World {
       for (const m of [a, b]) { m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m); }
     }
     // palms
-    const ptrunk = new THREE.CylinderGeometry(0.14, 0.22, 7, 6); ptrunk.translate(0, 3.5, 0);
+    const ptrunk = new THREE.CylinderGeometry(0.26, 0.40, 7, 6); ptrunk.translate(0, 3.5, 0);
     const frond = new THREE.ConeGeometry(0.35, 3.2, 4); frond.rotateZ(Math.PI / 2); frond.translate(1.6, 0, 0);
     const palmCrown = []; for (let i = 0; i < 8; i++) { const g = frond.clone(); g.rotateZ(-0.35); g.rotateY((i / 8) * Math.PI * 2); g.translate(0, 7, 0); palmCrown.push(g); }
     const pcG = mergeGeos(palmCrown);
@@ -485,6 +662,7 @@ export class World {
     let made = 0;
     for (const l of this.landmarks) {
       if (Math.hypot(l.x, l.z) > 9000) continue;
+      if (this.roadAt(l.x, l.z).d < 1.4) continue;   // no sign pole in the roadway
       const ic = ICON[l.t] || '';
       const c = document.createElement('canvas'); c.width = 512; c.height = 128;
       const x = c.getContext('2d');
@@ -496,12 +674,13 @@ export class World {
       x.fillText(ic ? nm + ' · ' + ic : nm, 256, 68);
       const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.75), mat);
-      plane.position.set(l.x, 9.5, l.z);
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(9, 2.25), mat);
+      plane.position.set(l.x, 5.4, l.z);
       plane.renderOrder = 4;
       group.add(plane);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 9.5, 6), new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.7, metalness: 0.5 }));
-      pole.position.set(l.x, 4.75, l.z); pole.castShadow = false; group.add(pole);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 5.4, 6), new THREE.MeshStandardMaterial({ color: 0x3a3f47, roughness: 0.7, metalness: 0.5 }));
+      pole.position.set(l.x, 2.7, l.z); pole.castShadow = false; group.add(pole);
+      this.landmarkPairs = this.landmarkPairs || []; this.landmarkPairs.push({ plane, pole, x: l.x, z: l.z });
       made++;
     }
     this.landmarkGroup = group; this.scene.add(group);
@@ -538,7 +717,7 @@ export class World {
   // phase: 'day' | 'evening' | 'night'
   setTime(phase) {
     const P = {
-      day: { top: 0x2f78d0, hor: 0xcfe6f7, fog: 0xc6dcee, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0 },
+      day: { top: 0x3574c8, hor: 0xdde0d8, fog: 0xd6cfbd, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0 },
       evening: { top: 0x3a4f8f, hor: 0xffa560, fog: 0xe0a070, sun: [0.85, 0.22, 0.3], sunCol: 0xffa050, sunI: 2.2, hemi: 0.55, hemiSky: 0xffc9a0, hemiGr: 0x5a4a45, exp: 0.95, night: 0.35, stars: 0.0 },
       night: { top: 0x040a1e, hor: 0x121c34, fog: 0x0b1226, sun: [-0.3, 0.55, -0.4], sunCol: 0x8fa8ff, sunI: 0.35, hemi: 0.22, hemiSky: 0x45609a, hemiGr: 0x12121c, exp: 0.9, night: 1, stars: 1 },
     }[phase];
@@ -549,6 +728,32 @@ export class World {
     this.bMat.emissiveIntensity = P.night * 0.9; if (this.shopMat) this.shopMat.emissiveIntensity = P.night * 1.15; this.lampHeadMat.emissiveIntensity = P.night * 2.2; this.glowMat.opacity = P.night;
     return P;
   }
+  // thin poles passing through the camera read as black bars across the screen: drop them near the camera
+  hideNearLamps(pos) {
+    if (!this.lampGrid) return;
+    const R = 16, cx = Math.floor(pos.x / 24), cz = Math.floor(pos.z / 24);
+    const seen = new Set();
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = this.lampGrid.get((cx + i) * 100003 + (cz + j)); if (!l) continue;
+      for (const k of l) {
+        const it = this.lampItems[k];
+        if (Math.hypot(it.x - pos.x, it.z - pos.z) > R) continue;
+        seen.add(k);
+        if (!this.lampHidden.has(k)) {
+          this.lampHidden.add(k);
+          const z0 = new THREE.Matrix4().makeScale(1e-4, 1e-4, 1e-4);
+          for (const m of it.meshes) { m.setMatrixAt(it.i, z0); m.instanceMatrix.needsUpdate = true; }
+        }
+      }
+    }
+    for (const k of [...this.lampHidden]) {
+      if (seen.has(k)) continue;
+      this.lampHidden.delete(k);
+      const it = this.lampItems[k];
+      for (const m of it.meshes) { m.setMatrixAt(it.i, it.base); m.instanceMatrix.needsUpdate = true; }
+    }
+  }
+
   setWet(on) { for (const m of this.roadMats) { m.roughness = on ? 0.25 : 0.82; m.metalness = on ? 0.35 : 0.05; m.needsUpdate = true; } }
 
   follow(pos, dt, carPos) {
@@ -557,7 +762,16 @@ export class World {
     const sd = this.sky.material.uniforms.sunDir.value; const d = new THREE.Vector3(sd.x, sd.y, sd.z).normalize();
     this.sun.position.set(pos.x + d.x * 150, pos.y + d.y * 150, pos.z + d.z * 150); this.sun.target.position.set(pos.x, 0, pos.z);
     this.sky.material.uniforms.tm.value += dt;
-    if (this.landmarkPlanes) { for (const p of this.landmarkPlanes) p.lookAt(pos.x, 9.5, pos.z); }
+    if (this.landmarkPairs) {
+      for (const pr of this.landmarkPairs) {
+        const d = Math.hypot(pr.x - pos.x, pr.z - pos.z);
+        const op = d < 120 ? 1 : d > 185 ? 0 : 1 - (d - 120) / 65;
+        pr.plane.visible = op > 0.03; pr.pole.visible = d < 260;
+        pr.plane.material.opacity = op * 0.95;
+        if (pr.plane.visible) pr.plane.lookAt(pos.x, 5.4, pos.z);
+      }
+    }
+    this.hideNearLamps(pos);
     this.ground.position.set(Math.round(pos.x / 100) * 100, 0, Math.round(pos.z / 100) * 100);
   }
 }

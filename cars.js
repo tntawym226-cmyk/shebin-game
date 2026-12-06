@@ -210,40 +210,78 @@ export function buildCar(def, colorHex, lod) {
 
   // Cockpit interior (for first-person view)
   if (lod) { root.userData = { wheels, wheelR: wr, body, interior, len: L, wid: W, paint, tail, head, rev, steerWheel: new THREE.Group(), eye: new THREE.Vector3(), roofY: S.roof }; return root; }
-  const dashMat = new THREE.MeshStandardMaterial({ color: 0x24282f, roughness: 0.85, metalness: 0.12, emissive: 0x0a0c11, emissiveIntensity: 1 });
-  const cz = z(S.zRF) + 0.02;               // driver position
-  const cowl = z(S.zF) - 0.22;              // base of the windscreen
-  // dashboard shelf running from the driver's knees to the windscreen
+  const dashMat = new THREE.MeshStandardMaterial({ color: 0x3b414a, roughness: 0.8, metalness: 0.12, emissive: 0x14181e, emissiveIntensity: 1 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x5a6068, roughness: 0.45, metalness: 0.5, emissive: 0x0d1014, emissiveIntensity: 1 });
+  const seatMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.95, emissive: 0x0e1114, emissiveIntensity: 1 });
+  const rimDark = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.55, metalness: 0.15, emissive: 0x0a0c0f, emissiveIntensity: 1 });
+  const cz = z(S.zRF) + 0.02;
+  const cowl = z(S.zF) - 0.22;
   const shelfLen = Math.max(0.5, cowl - (cz + 0.3));
+  const cabinLight = new THREE.PointLight(0xfff0d8, 1.5, 3.4, 2); cabinLight.position.set(0, S.roof - 0.22, cz + 0.1); interior.add(cabinLight);
   const shelf = box(W * 0.95, 0.17, shelfLen, dashMat, 0, bl + 0.05, cz + 0.3 + shelfLen / 2);
   shelf.rotation.x = -0.05; interior.add(shelf);
-  interior.add(box(W * 0.95, 0.035, shelfLen * 0.92, dashMat, 0, bl + 0.145, cz + 0.3 + shelfLen / 2));
-  interior.add(box(W * 0.95, 0.05, 0.16, dark, 0, bl + 0.12, cowl));           // cowl under the screen
-  interior.add(box(W * 0.9, 0.028, shelfLen * 0.86, chrome, 0, bl + 0.135, cz + 0.3 + shelfLen * 0.52)); // trim line
-  // binnacle + instruments
-  const cluster = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.15), new THREE.MeshBasicMaterial({ color: 0x070d14 }));
-  cluster.position.set(-W * 0.19, bl + 0.155, cz + 0.34); cluster.rotation.x = -0.5; interior.add(cluster);
-  interior.add(box(0.46, 0.07, 0.2, dashMat, -W * 0.19, bl + 0.21, cz + 0.36));   // hood over the dials
-  // steering wheel
-  const wheelG = new THREE.Group(); wheelG.position.set(-W * 0.19, bl + 0.13, cz + 0.5); wheelG.rotation.x = -0.5;
-  wheelG.add(new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.023, 10, 28), new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.62 })));
-  wheelG.add(box(0.32, 0.026, 0.02, dashMat, 0, 0, 0)); wheelG.add(box(0.026, 0.15, 0.02, dashMat, 0, -0.075, 0));
-  wheelG.add(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), chrome));
+  interior.add(box(W * 0.95, 0.045, shelfLen * 0.92, dashMat, 0, bl + 0.155, cz + 0.3 + shelfLen / 2));
+  interior.add(box(W * 0.95, 0.05, 0.16, rimDark, 0, bl + 0.12, cowl));
+  interior.add(box(W * 0.9, 0.022, shelfLen * 0.86, trimMat, 0, bl + 0.135, cz + 0.3 + shelfLen * 0.52));
+  const cTex = (() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 192; const x = c.getContext('2d');
+    x.fillStyle = '#080b10'; x.fillRect(0, 0, 512, 192);
+    const dial = (cx, cy, rad, ticks, label) => {
+      x.strokeStyle = '#3b4653'; x.lineWidth = 6; x.beginPath(); x.arc(cx, cy, rad, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
+      x.strokeStyle = '#e2bd6b'; x.lineWidth = 3; x.beginPath(); x.arc(cx, cy, rad - 6, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
+      for (let i = 0; i <= ticks; i++) {
+        const a = Math.PI * 0.75 + (i / ticks) * Math.PI * 1.5;
+        const r0 = rad - 12, r1 = rad - (i % 4 === 0 ? 24 : 18);
+        x.strokeStyle = i % 4 === 0 ? '#e8eef6' : '#8b98a8'; x.lineWidth = i % 4 === 0 ? 4 : 2;
+        x.beginPath(); x.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); x.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); x.stroke();
+      }
+      x.fillStyle = '#cfd8e4'; x.font = 'bold 20px system-ui, sans-serif'; x.textAlign = 'center';
+      x.fillText(label, cx, cy + rad * 0.55);
+    };
+    dial(132, 96, 78, 20, 'km/h');
+    dial(378, 96, 78, 16, 'RPM');
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const cluster = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.11), new THREE.MeshBasicMaterial({ map: cTex, side: THREE.DoubleSide }));
+  cluster.position.set(-W * 0.19, bl + 0.21, cz + 0.44); cluster.rotation.x = -0.1; interior.add(cluster);
+  const nSpd = box(0.005, 0.072, 0.004, new THREE.MeshBasicMaterial({ color: 0xff5a2b }), 0, 0.045, 0.006);
+  const nRpm = box(0.005, 0.066, 0.004, new THREE.MeshBasicMaterial({ color: 0x7fd8ff }), 0, 0.04, 0.006);
+  const dialSpd = new THREE.Group(); dialSpd.position.set(-W * 0.19 - 0.04, bl + 0.205, cz + 0.428); dialSpd.rotation.x = -0.22; dialSpd.add(nSpd);
+  const dialRpm = new THREE.Group(); dialRpm.position.set(-W * 0.19 + 0.04, bl + 0.205, cz + 0.428); dialRpm.rotation.x = -0.22; dialRpm.add(nRpm);
+  interior.add(dialSpd); interior.add(dialRpm);
+  interior.add(box(0.52, 0.05, 0.24, dashMat, -W * 0.19, bl + 0.285, cz + 0.46));
+  const wheelG = new THREE.Group(); wheelG.position.set(-W * 0.19, bl + 0.08, cz + 0.62); wheelG.rotation.x = -0.3;
+  wheelG.add(new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.023, 12, 32), rimDark));
+  for (const ang of [0, Math.PI * 0.5, Math.PI]) { const sp = box(0.17, 0.045, 0.03, trimMat, 0, 0, 0); sp.position.set(Math.cos(ang) * 0.085, Math.sin(ang) * 0.085, 0); sp.rotation.z = ang; wheelG.add(sp); }
+  wheelG.add(new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.035, 16), trimMat));
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.3, 10), rimDark);
+  col.rotation.x = Math.PI / 2; col.position.set(0, 0, -0.16); wheelG.add(col);
   interior.add(wheelG);
-  // centre console with a screen
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.16), new THREE.MeshBasicMaterial({ color: 0x0d2438 }));
-  scr.position.set(0.03, bl + 0.2, cz + 0.42); scr.rotation.x = -0.35; scr.rotation.y = Math.PI; interior.add(scr);
-  interior.add(box(0.3, 0.2, 0.06, dashMat, 0.03, bl + 0.16, cz + 0.45));
-  // pillars and roof edge (thin, so they frame the view without blocking it)
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.15), new THREE.MeshBasicMaterial({ color: 0x14304a }));
+  scr.position.set(0.02, bl + 0.21, cz + 0.4); scr.rotation.x = -0.35; scr.rotation.y = Math.PI; interior.add(scr);
+  interior.add(box(0.3, 0.22, 0.07, dashMat, 0.02, bl + 0.17, cz + 0.44));
+  for (let v = 0; v < 3; v++) interior.add(box(0.07, 0.016, 0.01, trimMat, -0.06 + v * 0.07, bl + 0.29, cz + 0.41));
+  interior.add(box(0.05, 0.16, 0.05, rimDark, 0.02, bl + 0.09, cz + 0.34));
+  interior.add(box(0.06, 0.05, 0.06, trimMat, 0.02, bl + 0.18, cz + 0.34));
   for (const sd of [-1, 1]) {
-    const ap = box(0.055, 0.5, 0.07, paint, sd * W * 0.44, bl + 0.3, cowl + 0.06); ap.rotation.x = -0.42; interior.add(ap);
+    interior.add(box(0.035, 0.42, Math.max(0.5, (cz - z(S.zRB)) * 0.9), seatMat, sd * W * 0.455, bl - 0.1, cz - 0.18));
+    interior.add(box(0.07, 0.045, 0.34, dashMat, sd * W * 0.44, bl + 0.06, cz - 0.2));
+  }
+  for (const sd of [-1, 1]) {
+    const ap = box(0.05, 0.55, 0.06, rimDark, sd * W * 0.44, bl + 0.32, cowl + 0.05); ap.rotation.x = -0.38; interior.add(ap);
     interior.add(box(0.05, 0.03, shelfLen, dashMat, sd * W * 0.465, bl + 0.13, cz + 0.3 + shelfLen / 2));
   }
-  interior.add(box(W * 0.9, 0.035, 0.1, paint, 0, S.roof + 0.005, z(S.zRF) - 0.04));  // header rail
-  const mirror = box(0.26, 0.075, 0.03, dark, 0, S.roof - 0.08, z(S.zRF) - 0.1); interior.add(mirror);
+  interior.add(box(W * 0.9, 0.04, 0.12, rimDark, 0, S.roof - 0.005, z(S.zRF) - 0.03));
+  interior.add(box(W * 0.9, 0.05, 0.09, paint, 0, S.roof + 0.02, z(S.zRF) + 0.02));
+  interior.add(box(0.24, 0.07, 0.03, rimDark, 0, S.roof - 0.1, z(S.zRF) - 0.08));
+  interior.add(box(W * 0.86, 0.06, 0.5, paint, 0, S.hood - 0.02, cowl + 0.42));
+  for (const sd of [-1, 1]) {
+    interior.add(box(0.16, 0.09, 0.05, paint, sd * (W * 0.52), bl + 0.12, cowl - 0.08));
+    interior.add(box(0.14, 0.07, 0.01, new THREE.MeshBasicMaterial({ color: 0x8fa8bd }), sd * (W * 0.52), bl + 0.12, cowl - 0.1));
+  }
   root.userData = {
     paint, tail, head, rev, wheels, body, interior, steerWheel: wheelG,
-    eye: new THREE.Vector3(-W * 0.19, S.roof - 0.17, cz - 0.04),
+    eye: new THREE.Vector3(-W * 0.19, S.roof - 0.2, cz - 0.5), needles: [dialSpd, dialRpm],
     wheelR: wr, len: L, wid: W, roofY: S.roof, front: nz, back: -nz,
   };
   return root;

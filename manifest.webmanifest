@@ -11,9 +11,9 @@
     "standalone",
     "fullscreen"
   ],
-  "orientation": "landscape",
-  "background_color": "#0b1020",
-  "theme_color": "#0b1020",
+  "orientation": "any",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
   "categories": [
     "games",
     "entertainment"
@@ -37,5 +37,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./"
 }
