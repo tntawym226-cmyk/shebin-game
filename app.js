@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 04:40 v20';
+const BUILD = '2026-12-07 00:42 v21';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -234,33 +234,7 @@ async function ensureWorld() {
 
 // Pick a stretch of road near the centre of town that is actually clear to drive:
 // the midpoint must be on the carriageway and the next 40 m must be free of buildings.
-function spawnPoint() {
-  let best = null, bestScore = -1e9;
-  for (const p of world.polys) {
-    if (p.cls > 1 || p.xz.length < 6) continue;
-    for (let i = 0; i < p.xz.length / 2 - 1; i++) {
-      const x0 = p.xz[i * 2], z0 = p.xz[i * 2 + 1], x1 = p.xz[i * 2 + 2], z1 = p.xz[i * 2 + 3];
-      const L = Math.hypot(x1 - x0, z1 - z0); if (L < 30) continue;
-      const d0 = Math.hypot(x0, z0); if (d0 > 2500) continue;
-      const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
-      const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-      const ri = world.roadAt(mx, mz); if (!ri.seg || ri.d > 1.5) continue;
-      let clear = true;
-      for (let t = -8; t <= 45; t += 6) {
-        const px = mx + tx * t, pz = mz + tz * t;
-        if (world.collideCircle(px, pz, 3.2)) { clear = false; break; }
-        const r2 = world.roadAt(px, pz); if (r2.d > 3) { clear = false; break; }
-      }
-      if (!clear) continue;
-      const score = Math.min(L, 220) - d0 * 0.05 + (p.cls === 0 ? 60 : 0);
-      if (score > bestScore) { bestScore = score; best = [mx, mz, mx + tx * 10, mz + tz * 10]; }
-    }
-  }
-  if (!best) {
-    for (const p of world.polys) { if (p.cls > 1) continue; for (let i = 0; i < p.xz.length / 2 - 1; i++) { const d = Math.hypot(p.xz[i * 2], p.xz[i * 2 + 1]); if (d < 2000) return [p.xz[i * 2], p.xz[i * 2 + 1], p.xz[i * 2 + 2], p.xz[i * 2 + 3]]; } }
-  }
-  return best;
-}
+function spawnPoint() { return world.spawnPoint(); }
 function placeOnRoad(x, z) {
   const ri = world.roadAt(x, z); if (!ri.seg) return { x, z, h: 0 };
   const s = ri.seg; const dx = s.x1 - s.x0, dz = s.z1 - s.z0; const l2 = dx * dx + dz * dz || 1; const t = clamp(((x - s.x0) * dx + (z - s.z0) * dz) / l2, 0, 1);
@@ -896,7 +870,7 @@ function updateHud(dt) {
     const hpf = $('hpFill'); if (hpf) { hpf.style.width = clamp(P.hp, 0, 100) + '%'; hpf.className = P.hp > 60 ? '' : P.hp > 30 ? 'warn' : 'bad'; }
     // fuel station
     for (const s of world.stations) { if (Math.hypot(P.x - s.x, P.z - s.z) < 11 && Math.hypot(P.vx, P.vz) < 4) { if (P.fuel < cdef.tank - 1) { const need = cdef.tank - P.fuel; const cost = Math.ceil(need * 0.5); if (save.tokens >= cost) { save.tokens -= cost; P.fuel = cdef.tank; persist(); toast('اتملّى البنزين · ' + cost + ' توكن'); } else if (P.fuel < 1) { P.fuel = 8; toast('محطة: بنزين طوارئ ببلاش'); } } } }
-    if (P.fuel <= 0 && Math.hypot(P.vx, P.vz) < 1) { if (!(P._warned > 0)) { toast('البنزين خلص! روح لأقرب محطة (الدايرة الخضرا في الخريطة)', 3500); P._warned = 8; } } P._warned = Math.max(0, (P._warned || 0) - 0.3);
+    if (P.fuel <= 0 && Math.hypot(P.vx, P.vz) < 1) { if (!(P._warned > 0)) { toast('البنزين خلص! ارجع للقائمة وابدأ من جديد، والتانك يتملّي لوحده', 4200); P._warned = 8; } } P._warned = Math.max(0, (P._warned || 0) - 0.3);
   }
   if (race) {
     if (!race.done) {

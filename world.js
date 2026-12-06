@@ -817,6 +817,35 @@ export class World {
     }
   }
 
+  spawnPoint() {
+    if (this._spawn) return this._spawn;
+    let best = null, bestScore = -1e9;
+    for (const p of this.polys) {
+      if (p.cls > 1 || p.xz.length < 6) continue;
+      for (let i = 0; i < p.xz.length / 2 - 1; i++) {
+        const x0 = p.xz[i * 2], z0 = p.xz[i * 2 + 1], x1 = p.xz[i * 2 + 2], z1 = p.xz[i * 2 + 3];
+        const L = Math.hypot(x1 - x0, z1 - z0); if (L < 30) continue;
+        const d0 = Math.hypot(x0, z0); if (d0 > 2500) continue;
+        const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
+        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+        const ri = this.roadAt(mx, mz); if (!ri.seg || ri.d > 1.5) continue;
+        let clear = true;
+        for (let t = -8; t <= 45; t += 6) {
+          const px = mx + tx * t, pz = mz + tz * t;
+          if (this.collideCircle(px, pz, 3.2)) { clear = false; break; }
+          const r2 = this.roadAt(px, pz); if (r2.d > 3) { clear = false; break; }
+        }
+        if (!clear) continue;
+        const score = Math.min(L, 220) - d0 * 0.05 + (p.cls === 0 ? 60 : 0);
+        if (score > bestScore) { bestScore = score; best = [mx, mz, mx + tx * 10, mz + tz * 10]; }
+      }
+    }
+    if (!best) {
+      for (const p of this.polys) { if (p.cls > 1) continue; for (let i = 0; i < p.xz.length / 2 - 1; i++) { const d = Math.hypot(p.xz[i * 2], p.xz[i * 2 + 1]); if (d < 2000) { this._spawn = [p.xz[i * 2], p.xz[i * 2 + 1], p.xz[i * 2 + 2], p.xz[i * 2 + 3]]; return this._spawn; } } }
+    }
+    this._spawn = best; return best;
+  }
+
   buildStations() {
     // fuel stations: deterministic spots beside major roads
     const cand = [];
@@ -828,17 +857,39 @@ export class World {
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 });
     const lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.4 });
     const beaconMat = new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
-    for (const [x, z, p] of chosen) {
-      // find a point on the segment and offset to the side clear of buildings
-      const a = p.xz; const k = Math.floor(a.length / 4) * 2; const dx = a[k + 2] - a[k], dz = a[k + 3] - a[k + 1]; const L = Math.hypot(dx, dz) || 1; const tx = dx / L, tz = dz / L; const w = ROAD_W[p.cls];
-      let sx = x + (-tz) * (w / 2 + 9), sz = z + tx * (w / 2 + 9);
-      const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = -Math.atan2(tz, tx);
+    const makeStation = (sx, sz, ang) => {
+      const g = new THREE.Group(); g.position.set(sx, 0, sz); g.rotation.y = ang;
       const roof = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 9), canopyMat); roof.position.y = 5.2; roof.castShadow = true; g.add(roof);
       const under = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.1, 8.4), lightMat); under.position.y = 4.92; g.add(under);
       for (const [px, pz] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 8), whiteMat); c.position.set(px, 2.5, pz); c.castShadow = true; g.add(c); }
       for (const px of [-3, 3]) { const pump = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.5), canopyMat); pump.position.set(px, 0.75, 0); pump.castShadow = true; g.add(pump); const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), whiteMat); top.position.set(px, 1.45, 0); g.add(top); }
       const beacon = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 60, 20, 1, true), beaconMat); beacon.position.y = 30; g.add(beacon);
       this.scene.add(g); this.stations.push({ x: sx, z: sz });
+    };
+    for (const [x, z, p] of chosen) {
+      // find a point on the segment and offset to the side clear of buildings
+      const a = p.xz; const k = Math.floor(a.length / 4) * 2; const dx = a[k + 2] - a[k], dz = a[k + 3] - a[k + 1]; const L = Math.hypot(dx, dz) || 1; const tx = dx / L, tz = dz / L; const w = ROAD_W[p.cls];
+      makeStation(x + (-tz) * (w / 2 + 9), z + tx * (w / 2 + 9), -Math.atan2(tz, tx));
+    }
+    // one more just off the road near the spawn, so a new player can always reach fuel
+    const sp = this.spawnPoint();
+    if (sp) {
+      let bestS = null, bestD = 1e9;
+      for (let dx = -320; dx <= 320; dx += 12) for (let dz = -320; dz <= 320; dz += 12) {
+        const dd = Math.hypot(dx, dz); if (dd < 50 || dd > 300 || dd >= bestD) continue;
+        const x = sp[0] + dx, z = sp[1] + dz;
+        const ri = this.roadAt(x, z); if (!ri.seg || ri.d < 4 || ri.d > 10) continue;
+        if (this.collideCircle(x, z, 4.5)) continue;
+        const s = ri.seg; const ddx = s.x1 - s.x0, ddz = s.z1 - s.z0; const l2 = ddx * ddx + ddz * ddz || 1;
+        let t = ((x - s.x0) * ddx + (z - s.z0) * ddz) / l2; t = Math.max(0, Math.min(1, t));
+        const rx = s.x0 + ddx * t, rz = s.z0 + ddz * t;
+        let clear = true;
+        for (let k = 1; k < 6; k++) { const px = rx + (x - rx) * (k / 6), pz = rz + (z - rz) * (k / 6); if (this.collideCircle(px, pz, 2.4)) { clear = false; break; } }
+        if (!clear) continue;
+        const sl = Math.hypot(ddx, ddz) || 1;
+        bestS = { x, z, tx: ddx / sl, tz: ddz / sl }; bestD = dd;
+      }
+      if (bestS) makeStation(bestS.x, bestS.z, -Math.atan2(bestS.tz, bestS.tx));
     }
   }
 
