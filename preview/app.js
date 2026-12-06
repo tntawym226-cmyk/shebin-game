@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 03:00 v14';
+const BUILD = '2026-12-07 03:10 v16';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -798,18 +798,35 @@ function updateCamera(dt) {
     camera.up.set(fx, 0, fz); camera.position.set(P.x - fx * 6, 48 + spdF * 22, P.z - fz * 6); camera.lookAt(P.x + fx * 4, 0, P.z + fz * 4);
   } else {
     let dh = P.h - camH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); camH += dh * (1 - Math.exp(-(3.6 + spdF * 2) * dt));
-    let dist = cdef.len * 0.5 + 5.9 + spdF * 2.4; const hgt = 2.15 + car.userData.roofY * 0.42;
+    let dist = (cdef.len * 0.5 + 8.3 + spdF * 2.6) * (camera.aspect < 0.8 ? 1.2 : 1); const hgt = 2.6 + car.userData.roofY * 0.55;
     const fx = Math.sin(camH), fz = Math.cos(camH);
     // keep the chase camera out of walls: pull in until the spot is clear
     if (world) { for (const f of [1, 0.82, 0.64, 0.48, 0.34]) { if (!world.collideCircle(P.x - fx * dist * f, P.z - fz * dist * f, 1.1)) { dist *= f; break; } } }
     camera.up.set(0, 1, 0); camera.position.set(P.x - fx * dist + shake, hgt + shake * 0.6, P.z - fz * dist);
-    const sx = Math.sin(P.h), sz = Math.cos(P.h); camera.lookAt(P.x + sx * 6, 1.25 + car.userData.roofY * 0.15, P.z + sz * 6);
+    const sx = Math.sin(P.h), sz = Math.cos(P.h); camera.lookAt(P.x + sx * 6, 1.45 + car.userData.roofY * 0.2, P.z + sz * 6);
   }
 }
 
 /* ------------------------------------------------------------- HUD draw */
 const gctx = $('gauge').getContext('2d'), mctx = $('mini').getContext('2d');
+function drawSpeedChip() {
+  const c = gctx; c.clearRect(0, 0, 320, 320);
+  const kmh = Math.hypot(P.vx, P.vz) * 3.6;
+  const gear = (inp.rev && P.vf < 0.5) || P.vf < -0.5 ? 'R' : Math.abs(P.vf) < 0.5 && !inp.gas ? 'N' : 'D';
+  const x = 46, y = 238, w = 228, h = 72;
+  c.fillStyle = 'rgba(6,9,15,.72)'; c.beginPath();
+  if (c.roundRect) c.roundRect(x, y, w, h, 18); else c.rect(x, y, w, h);
+  c.fill(); c.strokeStyle = 'rgba(226,189,107,.55)'; c.lineWidth = 2; c.stroke();
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = '#fff'; c.font = '800 38px sans-serif'; c.fillText(Math.round(kmh), 128, y + 28);
+  c.fillStyle = '#a9adb8'; c.font = '600 13px sans-serif'; c.fillText('كم/س', 128, y + 52);
+  c.fillStyle = gear === 'R' ? '#ff7a7a' : '#ffe08a'; c.font = '800 28px sans-serif'; c.fillText(gear, 218, y + 34);
+  const bar = (bx, by, bw, v, col) => { c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(bx, by, bw, 5); c.fillStyle = col; c.fillRect(bx, by, bw * clamp(v, 0, 1), 5); };
+  const fr = P.fuel / cdef.tank;
+  bar(62, y + 60, 120, fr, fr < 0.15 ? '#ff5a4a' : '#6ee7a0'); bar(192, y + 60, 60, P.nitro, '#5fb2ff');
+}
 function drawGauge() {
+  if (camMode !== 'cockpit') { drawSpeedChip(); return; }
   const c = gctx, W = 320, cx = 160, cy = 160; c.clearRect(0, 0, W, W);
   const kmh = Math.hypot(P.vx, P.vz) * 3.6, maxK = Math.ceil((cdef.top * 1.12) / 40) * 40;
   const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;

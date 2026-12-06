@@ -473,9 +473,10 @@ export class World {
           const cell = Math.floor(r() * this.shop.count);
           const cu = (cell % this.shop.cols) / this.shop.cols, cv = Math.floor(cell / this.shop.cols) / this.shop.rows;
           const su = 1 / this.shop.cols, sv = 1 / this.shop.rows, rep = Math.max(1, Math.round(len / 7));
-          const cross = (b[0] - a[0]) * nz - (b[1] - a[1]) * nx;
-          if (cross < 0) shops.uv.push(cu + su * rep, 1 - cv - sv, cu, 1 - cv - sv, cu, 1 - cv, cu + su * rep, 1 - cv);
-          else shops.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
+          // U runs along the face direction, which is already left-to-right as seen from outside:
+          // with nx=dz/len, nz=-dx/len the right-hand axis is always +d, so the old winding test
+          // (always -len) flipped every sign and mirrored every shop name. No flip.
+          shops.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
           for (let q = 0; q < 4; q++) shops.nrm.push(fcx / fl, 0, fcz / fl);
           shops.idx.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
 
@@ -673,7 +674,7 @@ export class World {
         const L = Math.hypot(x1 - x0, z1 - z0); if (L < 6) continue;
         const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
         for (let s2 = r() * 10; s2 < L; s2 += 12 + r() * 12) {
-          const sd = r() < 0.5 ? 1 : -1; const off = w / 2 + 1.1 + r() * 1.1;
+          const sd = r() < 0.5 ? 1 : -1; const off = w / 2 + 2.0 + r() * 1.0;
           spots.push({ x: x0 + tx * s2 + (-tz) * off * sd, z: z0 + tz * s2 + tx * off * sd, tx, tz });
         }
       }
@@ -693,7 +694,7 @@ export class World {
       const pc = new THREE.Color(cloth[Math.floor(r() * cloth.length)]);
       col.setHex(skin[Math.floor(r() * skin.length)]);
       im.setColorAt(i, pc);
-      this.people.push({ x: sp.x, z: sp.z, tx: sp.tx, tz: sp.tz, ph: r() * 6.28, spd: 0.5 + r() * 0.7, amp: 2.5 + r() * 3.5, sc: 0.92 + r() * 0.16, pc });
+      this.people.push({ x: sp.x, z: sp.z, tx: sp.tx, tz: sp.tz, ph: r() * 6.28, spd: 0.5 + r() * 0.7, amp: 0.8 + r() * 1.1, sc: 0.92 + r() * 0.16, pc });
     }
     this.peopleMesh = im; this.peopleSpots = spots;
     this.scene.add(im);
