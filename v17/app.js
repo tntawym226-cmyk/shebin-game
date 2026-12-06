@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 03:10 v16';
+const BUILD = '2026-12-07 03:20 v17';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -798,12 +798,13 @@ function updateCamera(dt) {
     camera.up.set(fx, 0, fz); camera.position.set(P.x - fx * 6, 48 + spdF * 22, P.z - fz * 6); camera.lookAt(P.x + fx * 4, 0, P.z + fz * 4);
   } else {
     let dh = P.h - camH; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); camH += dh * (1 - Math.exp(-(3.6 + spdF * 2) * dt));
-    let dist = (cdef.len * 0.5 + 8.3 + spdF * 2.6) * (camera.aspect < 0.8 ? 1.2 : 1); const hgt = 2.6 + car.userData.roofY * 0.55;
+    let dist = (cdef.len * 0.5 + 6.4 + spdF * 2.2) * (camera.aspect < 0.8 ? 1.06 : 1); const hgt = 1.95 + car.userData.roofY * 0.34;
     const fx = Math.sin(camH), fz = Math.cos(camH);
-    // keep the chase camera out of walls: pull in until the spot is clear
-    if (world) { for (const f of [1, 0.82, 0.64, 0.48, 0.34]) { if (!world.collideCircle(P.x - fx * dist * f, P.z - fz * dist * f, 1.1)) { dist *= f; break; } } }
-    camera.up.set(0, 1, 0); camera.position.set(P.x - fx * dist + shake, hgt + shake * 0.6, P.z - fz * dist);
-    const sx = Math.sin(P.h), sz = Math.cos(P.h); camera.lookAt(P.x + sx * 6, 1.45 + car.userData.roofY * 0.2, P.z + sz * 6);
+    // rear three-quarter: offset sideways so the car's side and wheels read, not just its back panel
+    const side = 0.20 * dist, ox = -fz * side, oz = fx * side;
+    if (world) { for (const f of [1, 0.82, 0.64, 0.48, 0.34]) { if (!world.collideCircle(P.x - fx * dist * f + ox, P.z - fz * dist * f + oz, 1.1)) { dist *= f; break; } } }
+    camera.up.set(0, 1, 0); camera.position.set(P.x - fx * dist + ox + shake, hgt + shake * 0.6, P.z - fz * dist + oz);
+    const sx = Math.sin(P.h), sz = Math.cos(P.h); camera.lookAt(P.x + sx * 5.5, 1.15 + car.userData.roofY * 0.16, P.z + sz * 5.5);
   }
 }
 
