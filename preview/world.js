@@ -258,7 +258,7 @@ export class World {
     this.buildBuildings();
     this.buildProps();
     const qs = (typeof location !== 'undefined' ? location.search : '');
-    if (!qs.includes('nopeople')) this.buildPeople();
+    if (!qs.includes('nopeople')) { this.buildPeople(); try { localStorage.setItem('diag','people-ok'); } catch (e) {} }
     this.buildSky();
     this.buildLights();
     this.buildStations();
@@ -608,7 +608,7 @@ export class World {
     let _v = 0, _q = 0;
     for (const ch of chunks.values()) { _v += ch.pos.length / 3; _q += ch.idx.length / 3; }
     this.stats = { buildings: this.buildings.length, verts: Math.round(_v), tris: Math.round(_q), chunks: chunks.size, shops: shops.pos.length / 3 };
-    try { console.log('WORLDSTATS ' + JSON.stringify(this.stats)); } catch (e) {}
+    try { localStorage.setItem('wstats', JSON.stringify(this.stats)); } catch (e) {}
     if (shops.pos.length) {
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(shops.pos, 3));
