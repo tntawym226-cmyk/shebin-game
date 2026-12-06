@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 03:20 v17';
+const BUILD = '2026-12-07 03:40 v18';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -174,7 +174,7 @@ $('setupBack').onclick = () => { $('setup').classList.add('hidden'); $('garage')
 document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); opt[seg.dataset.k] = b.dataset.v;
 }));
-$('codeBtn').onclick = () => { $('codeIn').value = saveCode(); $('codeBox').classList.remove('hidden'); };
+$('codeBtn').onclick = () => { $('codeIn').value = saveCode(); $('codeBox').classList.remove('hidden'); guardPush(); };
 $('codeClose').onclick = () => $('codeBox').classList.add('hidden');
 $('codeLoad').onclick = () => { if (loadCode($('codeIn').value)) { buildCarousel(); loadThumbs(); browse = carIdx(save.sel); setShowCar(); refreshGarage(true); $('codeBox').classList.add('hidden'); } else { $('codeIn').style.borderColor = '#f55'; } };
 $('codeCopy').onclick = () => { try { navigator.clipboard.writeText($('codeIn').value); } catch (e) { $('codeIn').select(); } };
@@ -374,7 +374,7 @@ async function startGame() {
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
-  $('loading').classList.add('off'); state = 'drive'; resize(); setPhoto(false);
+  $('loading').classList.add('off'); state = 'drive'; resize(); setPhoto(false); guardPush();
   $('tiltBtn').textContent = 'إمالة الموبايل: ' + (opt.tilt === '1' ? 'شغالة' : 'مقفولة'); setTilt(opt.tilt === '1');
   toast(opt.mode === 'race' ? 'سباق النقاط: روح لكل علامة دهبية بالترتيب' : 'جولة حرة في شبين الكوم', 2600);
   $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; radioSet(radio.st);
@@ -384,9 +384,25 @@ function toMenu() {
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden'); $('pause').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('setup').classList.add('hidden'); $('garage').classList.remove('hidden'); browse = carIdx(save.sel); setShowCar(); refreshGarage(true); resize();
 }
+/* ---------------------------------------------------------- back button */
+// Android back / browser back must close what is open, not throw the player
+// out of the game. One history guard entry is pushed per drive session and per
+// overlay; popstate consumes it and closes the topmost thing instead.
+function guardPush() { try { history.pushState({ sg: 1 }, ''); } catch (e) {} }
+function isVis(id) { const e = $(id); return !!e && !e.classList.contains('hidden'); }
+addEventListener('popstate', () => {
+  if (isVis('photo')) { $('photoExit').click(); guardPush(); return; }
+  if (isVis('pause')) { $('resume').click(); guardPush(); return; }
+  if (isVis('radioBox')) { $('radioClose').click(); guardPush(); return; }
+  if (isVis('codeBox')) { $('codeClose').click(); guardPush(); return; }
+  if (isVis('setup')) { $('setupBack').click(); guardPush(); return; }
+  if (state === 'drive') { $('pauseBtn').click(); guardPush(); return; }
+  // in the menu there is nothing to close: let the back go through
+});
 $('startBtn').onclick = startGame;
-$('pauseBtn').onclick = () => { if (state === 'drive') { setPhoto(false); document.body.classList.remove('cock'); state = 'pause'; $('pause').classList.remove('hidden'); hornOn(false); if (eng) { eng.g.gain.value = 0; eng.wg.gain.value = 0; } } };
-$('resume').onclick = () => { state = 'drive'; $('pause').classList.add('hidden'); };
+let radioPaused = 0;
+$('pauseBtn').onclick = () => { if (state === 'drive') { setPhoto(false); document.body.classList.remove('cock'); state = 'pause'; $('pause').classList.remove('hidden'); hornOn(false); if (radio.st) { radioPaused = radio.st; radioSet(0); } if (eng) { eng.g.gain.value = 0; eng.wg.gain.value = 0; } } };
+$('resume').onclick = () => { state = 'drive'; $('pause').classList.add('hidden'); if (radioPaused) { radioSet(radioPaused); radioPaused = 0; } };
 $('reset').onclick = () => { resetCar(true); $('resume').click(); };
 $('toMenu').onclick = toMenu;
 let tiltOn = false;
@@ -427,7 +443,7 @@ $('photoSave').onclick = () => {
   } catch (e) { toast('مش قادر أحفظ الصورة', 1600); }
 };
 $('photoExit').onclick = () => { setPhoto(false); };
-$('radioBtn').onclick = () => { initAudio(); renderRadio(); $('radioBox').classList.remove('hidden'); };
+$('radioBtn').onclick = () => { initAudio(); renderRadio(); $('radioBox').classList.remove('hidden'); guardPush(); };
 $('radioClose').onclick = () => $('radioBox').classList.add('hidden');
 function renderRadio() {
   const names = ['الراديو مقفول', ...RADIO_NAMES];
@@ -441,12 +457,15 @@ addEventListener('keydown', (e) => { const k = keymap[e.code]; if (k) { inp[k] =
 addEventListener('keyup', (e) => { const k = keymap[e.code]; if (k) inp[k] = false; });
 const holdMap = { bL: 'l', bR: 'r', bGas: 'gas', bBrake: 'brake', bRev: 'rev', bN: 'nitro', bH: 'hand', bHorn: 'horn' };
 for (const [id, k] of Object.entries(holdMap)) {
-  const b = $(id); const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} inp[k] = true; b.classList.add('on'); if (navigator.vibrate && k !== 'l' && k !== 'r') navigator.vibrate(8); };
-  const off = (e) => { inp[k] = false; b.classList.remove('on'); };
+  const b = $(id); const held = new Set();
+  const on = (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} held.add(e.pointerId); inp[k] = true; b.classList.add('on'); if (navigator.vibrate && k !== 'l' && k !== 'r') navigator.vibrate(8); };
+  const off = (e) => { held.delete(e.pointerId); if (held.size) return; inp[k] = false; b.classList.remove('on'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
   b.addEventListener('contextmenu', (e) => e.preventDefault());
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'drive') $('pauseBtn').click(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { try { persist(); } catch (e) {} if (state === 'drive') $('pauseBtn').click(); } });
+addEventListener('pagehide', () => { try { persist(); } catch (e) {} });
+addEventListener('beforeunload', () => { try { persist(); } catch (e) {} });
 
 /* -------------------------------------------------------------- damage */
 const PARTS = { sparks: null, smoke: null, deb: null };
@@ -752,7 +771,7 @@ function stepCar(dt) {
   // fuel + tokens + odometer
   const spd = Math.hypot(P.vx, P.vz);
   P.fuel = Math.max(0, P.fuel - dt * cdef.burn * (0.012 + (gas ? 0.03 : 0) + spd * 0.0009)); if (nit) P.fuel = Math.max(0, P.fuel - dt * 0.05);
-  P.odoAcc += spd * dt; if (P.odoAcc > 50) { const n = Math.floor(P.odoAcc / 50); P.odoAcc -= n * 50; save.tokens += n; save.odo += 0.05 * n; }
+  P.odoAcc += spd * dt; if (P.odoAcc > 50) { const n = Math.floor(P.odoAcc / 50); P.odoAcc -= n * 50; save.tokens += n; save.odo += 0.05 * n; persist(); }
   P.vf = vf; P.vl = vl;
   // damage: drift counting + repair timer
   if (Math.abs(vl) > 3.2 && spd > 8) { P.driftT = (P.driftT || 0) + dt; if (P.driftT > 0.55) { P.driftT = -1.2; dailyAdd('drift', 1); } } else if ((P.driftT || 0) > 0) { P.driftT = Math.max(0, P.driftT - dt * 2); }
@@ -876,7 +895,7 @@ function updateHud(dt) {
     if (lastTok !== null && save.tokens > lastTok) dailyAdd('tok', save.tokens - lastTok); lastTok = save.tokens;
     const hpf = $('hpFill'); if (hpf) { hpf.style.width = clamp(P.hp, 0, 100) + '%'; hpf.className = P.hp > 60 ? '' : P.hp > 30 ? 'warn' : 'bad'; }
     // fuel station
-    for (const s of world.stations) { if (Math.hypot(P.x - s.x, P.z - s.z) < 11 && Math.hypot(P.vx, P.vz) < 4) { if (P.fuel < cdef.tank - 1) { const need = cdef.tank - P.fuel; const cost = Math.ceil(need * 0.5); if (save.tokens >= cost) { save.tokens -= cost; P.fuel = cdef.tank; toast('اتملّى البنزين · ' + cost + ' توكن'); } else if (P.fuel < 1) { P.fuel = 8; toast('محطة: بنزين طوارئ ببلاش'); } } } }
+    for (const s of world.stations) { if (Math.hypot(P.x - s.x, P.z - s.z) < 11 && Math.hypot(P.vx, P.vz) < 4) { if (P.fuel < cdef.tank - 1) { const need = cdef.tank - P.fuel; const cost = Math.ceil(need * 0.5); if (save.tokens >= cost) { save.tokens -= cost; P.fuel = cdef.tank; persist(); toast('اتملّى البنزين · ' + cost + ' توكن'); } else if (P.fuel < 1) { P.fuel = 8; toast('محطة: بنزين طوارئ ببلاش'); } } } }
     if (P.fuel <= 0 && Math.hypot(P.vx, P.vz) < 1) { if (!(P._warned > 0)) { toast('البنزين خلص! روح لأقرب محطة (الدايرة الخضرا في الخريطة)', 3500); P._warned = 8; } } P._warned = Math.max(0, (P._warned || 0) - 0.3);
   }
   if (race) {
