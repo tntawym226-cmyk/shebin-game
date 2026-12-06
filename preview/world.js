@@ -880,7 +880,9 @@ export class World {
         for (const along of [200, 130, 70, -70, -130, -200]) {
           const bx = sp[0] + tx * along, bz = sp[1] + tz * along;
           const ri = this.roadAt(bx, bz); if (!ri.seg || ri.d > 2.5) continue;
-          const sx = bx + (-tz) * 11 * side, sz = bz + tx * 11 * side;
+          const off2 = (ri.seg.w || 12) / 2 + 9;
+          const sx = bx + (-tz) * off2 * side, sz = bz + tx * off2 * side;
+          if (this.roadAt(sx, sz).d < 3) continue;
           if (this.collideCircle(sx, sz, 4.5)) continue;
           makeStation(sx, sz, -Math.atan2(tz, tx));
           done = true; break;
