@@ -94,6 +94,10 @@ export function buildCar(def, colorHex, lod) {
     [z(S.zB), S.trunk], [z(S.zF) - 0.15, bl + 0.02], [z(S.zF) + 0.3, S.hood], [nz - 0.35, S.hood - 0.04],
     [nz - 0.04, S.noseLow + 0.06], [nz, g + 0.28], [nz - 0.14, g],
   ];
+  if (!lod) {
+    // rake the boot lid instead of a full-height flat rear wall
+    hull[2] = [-nz + 0.20, g + 0.58]; hull[3] = [-nz + 0.44, S.trunk - 0.01];
+  }
   if (S.bed) {
     // pickup: lower rear deck for the bed
     hull.splice(2, 3, [-nz - 0.01, S.belt - 0.05], [-nz + 0.05, S.belt + 0.02], [z(S.zB), S.belt + 0.02]);
@@ -104,11 +108,17 @@ export function buildCar(def, colorHex, lod) {
   // Greenhouse (glass) + roof panel + pillars
   const cab = [[z(S.zB), bl], [z(S.zRB), S.roof - 0.04], [z(S.zRF), S.roof - 0.04], [z(S.zF), bl]];
   const cabin = extrude(cab, W * 0.86, 0, glass, 0.025); cabin.castShadow = true; body.add(cabin);
+  if (!lod && cabin.geometry && cabin.geometry.attributes.position) {
+    const pa = cabin.geometry.attributes.position; const y0 = bl, y1 = Math.max(bl + 0.01, S.roof - 0.04);
+    for (let i = 0; i < pa.count; i++) { const t = Math.min(1, Math.max(0, (pa.getY(i) - y0) / (y1 - y0))); pa.setX(i, pa.getX(i) * (1 - 0.22 * t)); }
+    pa.needsUpdate = true; cabin.geometry.computeVertexNormals();
+  }
   const roof = extrude([[z(S.zRB) - 0.04, S.roof - 0.1], [z(S.zRB) - 0.02, S.roof + 0.0], [z(S.zRF) + 0.03, S.roof + 0.0], [z(S.zRF) + 0.06, S.roof - 0.1]], W * 0.82, 0, paint, 0.03);
+  if (!lod) roof.scale.x = 0.84;
   body.add(roof);
   // body-colour B pillar and window-line trim
   const zc = (z(S.zRB) + z(S.zRF)) / 2;
-  const pill = box(W * 0.875, S.roof - bl - 0.1, 0.07, paint, 0, (S.roof + bl) / 2 - 0.05, zc - 0.05);
+  const pill = box(W * (lod ? 0.875 : 0.79), S.roof - bl - 0.1, 0.07, paint, 0, (S.roof + bl) / 2 - 0.05, zc - 0.05);
   pill.scale.x = 0.99; body.add(pill);
   // glass slightly inset so pillar reads; also side trim
   body.add(box(W * 0.88, 0.03, (z(S.zF) - z(S.zB)) * 0.9, chrome, 0, bl + 0.01, (z(S.zF) + z(S.zB)) / 2));
@@ -208,6 +218,16 @@ export function buildCar(def, colorHex, lod) {
     wheels.push({ piv, spin, front: sz2 > 0, side: sx2 });
   }
 
+  // Wheel arches: a dark eyebrow over each wheel so the wheel is not half-buried in a flat flank
+  if (!lod) {
+    const archMat = M('arch', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.85, metalness: 0.15 }));
+    for (const w of wheels) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(S.wheel + 0.07, 0.055, 6, 10, Math.PI), archMat);
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(w.piv.position.x * 1.01, w.piv.position.y + 0.01, w.piv.position.z);
+      arch.castShadow = false; arch.receiveShadow = false; body.add(arch);
+    }
+  }
   // Cockpit interior (for first-person view)
   if (lod) { root.userData = { wheels, wheelR: wr, body, interior, len: L, wid: W, paint, tail, head, rev, steerWheel: new THREE.Group(), eye: new THREE.Vector3(), roofY: S.roof }; return root; }
   const dashMat = new THREE.MeshStandardMaterial({ color: 0x3b414a, roughness: 0.8, metalness: 0.12, emissive: 0x14181e, emissiveIntensity: 1 });
