@@ -257,8 +257,6 @@ export class World {
     this.buildRoads();
     this.buildBuildings();
     this.buildProps();
-    const qs = (typeof location !== 'undefined' ? location.search : '');
-    if (!qs.includes('nopeople')) { this.buildPeople(); try { localStorage.setItem('diag','people-ok'); } catch (e) {} }
     this.buildSky();
     this.buildLights();
     this.buildStations();
@@ -418,7 +416,7 @@ export class World {
     this.bMat = new THREE.MeshStandardMaterial({ map: dayTex, emissiveMap: litTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.92, vertexColors: true });
     const chunks = new Map();
     const shops = { pos: [], uv: [], nrm: [], idx: [] };
-    const place = (cx, cz, ang, w, d, h, col, simple) => {
+    const place = (cx, cz, ang, w, d, h, col) => {
       this.buildings.push({ x: cx, z: cz, a: ang, hw: w / 2, hd: d / 2, h });
       const bi = this.buildings.length - 1;
       const gx = Math.floor(cx / 60), gz = Math.floor(cz / 60); const k = gx * 100003 + gz; let l = this.bGrid.get(k); if (!l) this.bGrid.set(k, l = []); l.push(bi);
@@ -431,8 +429,7 @@ export class World {
       const dwnB = Math.hypot(cx, cz);
       const unfinished = r() < (dwnB < 2600 ? 0.22 : 0.12);
       if (unfinished) { c.setHex([0x8f4b39, 0x9c5540, 0xa8614a, 0x7d4234][Math.floor(r() * 4)]); }
-      const detail = !simple && dwnB < 900;
-      const plinth = detail && dwnB < 2400 && r() < 0.6;
+      const plinth = dwnB < 2400 && r() < 0.6;
       // quads go straight into the chunk buffer: same material, culled with the chunk
       const dq = (p0, p1, p2, p3, cc) => {
         const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
@@ -490,8 +487,8 @@ export class World {
             dq([Ax + nx * dep, yOut, Az + nz * dep], [Bx + nx * dep, yOut, Bz + nz * dep], [Bx + nx * dep, yOut - 0.3, Bz + nz * dep], [Ax + nx * dep, yOut - 0.3, Az + nz * dep], cc);
           }
 
-          if (detail && floors >= 3 && r() < 0.55) {
-            const nb = Math.min(2, floors - 1);
+          if (floors >= 3 && r() < 0.6) {
+            const nb = Math.min(3, floors - 1);
             const t0 = 0.08 + r() * 0.12, t1 = 0.92 - r() * 0.12;
             const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
             const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
@@ -532,7 +529,7 @@ export class World {
         }
       }
       // rooftop water tank: plastic cylinder on the roof, rotated with the building
-      if (detail && r() < 0.5) {
+      if (r() < 0.5) {
         const rad = 0.5 + r() * 0.22;
         const inset = Math.max(0, Math.min(w, d) / 2 - rad - 0.7);
         const lx = (r() - 0.5) * 2 * inset, lz = (r() - 0.5) * 2 * inset;
@@ -554,9 +551,7 @@ export class World {
       }
       return false;
     };
-    const skipBuild = (typeof location !== 'undefined' ? location.search : '').includes('nobuild');
     for (const p of this.polys) {
-      if (skipBuild) break;
       if (p.det !== 0) continue;
       if (p.cls === 0 && p.xz.length < 8) continue;
       const a = p.xz; const w = ROAD_W[p.cls];
@@ -566,10 +561,10 @@ export class World {
         const L = Math.hypot(x1 - x0, z1 - z0); if (L < 1) continue;
         const tx = (x1 - x0) / L, tz = (z1 - z0) / L; const ang = Math.atan2(tz, tx);
         const far = Math.hypot(p.xz[0], p.xz[1]) > 3200;
-        for (let s = carry; s < L; s += (far ? 24 : 10) + r() * (far ? 16 : 6)) {
-          if (far && r() < 0.40) continue;
+        for (let s = carry; s < L; s += (far ? 20 : 11) + r() * (far ? 14 : 8)) {
+          if (far && r() < 0.3) continue;
           for (const side of [-1, 1]) {
-            if (r() < 0.05) continue;
+            if (r() < 0.12) continue;
             let bw = 7 + r() * 8, bd = 9 + r() * 7;
             let off = w / 2 + 3.5 + bd / 2 + r() * 2;
             let cx = x0 + tx * s + (-tz) * off * side, cz = z0 + tz * s + tx * off * side;
@@ -589,26 +584,11 @@ export class World {
             const tall = dwn < 1800 ? 1 : dwn < 3500 ? 0.7 : 0.45;
             const floors = 2 + Math.floor(r() * 6 * tall + (r() < 0.12 ? 5 * tall : 0));
             place(cx, cz, ang, bw, bd, floors * 3.2, palette[Math.floor(r() * palette.length)]);
-            // back row: fills the middle of the block so streets do not read as a single wall
-            const qs2 = (typeof location !== 'undefined' ? location.search : '');
-            if (!qs2.includes('norow') && dwn < 900 && r() < 0.30) {
-              const boff = off + bd + 1.4 + r() * 3.4;
-              const bx = x0 + tx * s + (-tz) * boff * side, bz = z0 + tz * s + tx * boff * side;
-              const bw2 = 6 + r() * 7, bd2 = 7 + r() * 6;
-              if (!tooClose(bx, bz, Math.max(bw2, bd2) * 0.55 + 0.4)) {
-                const fl2 = 2 + Math.floor(r() * 5 * tall);
-                place(bx, bz, ang + (r() - 0.5) * 0.25, bw2, bd2, fl2 * 3.2, palette[Math.floor(r() * palette.length)], true);
-              }
-            }
           }
         }
         carry = (carry + L) % 10;
       }
     }
-    let _v = 0, _q = 0;
-    for (const ch of chunks.values()) { _v += ch.pos.length / 3; _q += ch.idx.length / 3; }
-    this.stats = { buildings: this.buildings.length, verts: Math.round(_v), tris: Math.round(_q), chunks: chunks.size, shops: shops.pos.length / 3 };
-    try { localStorage.setItem('wstats', JSON.stringify(this.stats)); } catch (e) {}
     if (shops.pos.length) {
       const sg = new THREE.BufferGeometry();
       sg.setAttribute('position', new THREE.Float32BufferAttribute(shops.pos, 3));
@@ -654,77 +634,6 @@ export class World {
       }
     }
     return hit ? { x: px, z: pz } : null;
-  }
-
-  // pedestrians on the pavements: one instanced mesh, paced along the kerb, respawned
-  // near the camera so the street is never empty in view
-  buildPeople() {
-    const r = rng(4242);
-    const parts = [];
-    const g1 = new THREE.BoxGeometry(0.40, 0.92, 0.24); g1.translate(0, 0.60, 0); parts.push(g1);
-    const g2 = new THREE.BoxGeometry(0.46, 0.44, 0.26); g2.translate(0, 1.28, 0); parts.push(g2);
-    const g3 = new THREE.BoxGeometry(0.20, 0.22, 0.20); g3.translate(0, 1.62, 0); parts.push(g3);
-    const geo = mergeGeos(parts);
-    const spots = [];
-    for (const p of this.polys) {
-      if (p.cls > 2 || p.det !== 0) continue;
-      const a = p.xz, w = ROAD_W[p.cls];
-      for (let i = 0; i < a.length / 2 - 1; i++) {
-        const x0 = a[i * 2], z0 = a[i * 2 + 1], x1 = a[i * 2 + 2], z1 = a[i * 2 + 3];
-        const L = Math.hypot(x1 - x0, z1 - z0); if (L < 6) continue;
-        const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
-        for (let s2 = r() * 10; s2 < L; s2 += 12 + r() * 12) {
-          const sd = r() < 0.5 ? 1 : -1; const off = w / 2 + 1.1 + r() * 1.1;
-          spots.push({ x: x0 + tx * s2 + (-tz) * off * sd, z: z0 + tz * s2 + tx * off * sd, tx, tz });
-        }
-      }
-    }
-    if (!spots.length) return;
-    const N = this.q && this.q.low ? 120 : 170;
-    const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
-    const im = new THREE.InstancedMesh(geo, mat, N);
-    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;
-    const skin = [0xb08356, 0x8d5f3c, 0xd8b08a, 0x6f4a2f];
-    const cloth = [0x2b3a55, 0x6d2f2f, 0x394b3a, 0x8a8f96, 0x1f2226, 0xc9c2b2, 0x4a3f6b, 0x8b6b3a];
-    const col = new THREE.Color();
-    this.people = [];
-    for (let i = 0; i < N; i++) {
-      const sp = spots[Math.floor(r() * spots.length)];
-      const pc = new THREE.Color(cloth[Math.floor(r() * cloth.length)]);
-      col.setHex(skin[Math.floor(r() * skin.length)]);
-      im.setColorAt(i, pc);
-      this.people.push({ x: sp.x, z: sp.z, tx: sp.tx, tz: sp.tz, ph: r() * 6.28, spd: 0.5 + r() * 0.7, amp: 2.5 + r() * 3.5, sc: 0.92 + r() * 0.16, pc });
-    }
-    this.peopleMesh = im; this.peopleSpots = spots;
-    this.scene.add(im);
-    this.tmpM = new THREE.Matrix4(); this.tmpQ = new THREE.Quaternion(); this.tmpV3 = new THREE.Vector3(); this.tmpS = new THREE.Vector3();
-    this.peopleT = 0;
-  }
-  tickPeople(dt, camPos) {
-    if (!this.people || !this.peopleMesh) return;
-    this.peopleT += dt;
-    const M = this.tmpM, Q = this.tmpQ, V = this.tmpV3, S = this.tmpS, spots = this.peopleSpots;
-    for (let i = 0; i < this.people.length; i++) {
-      const p = this.people[i];
-      // respawn anyone out of view so the pavement in front of the player is busy
-      if (camPos && (Math.hypot(p.x - camPos.x, p.z - camPos.z) > 170)) {
-        for (let t = 0; t < 26; t++) {
-          const sp = spots[Math.floor(Math.random() * spots.length)];
-          const d = Math.hypot(sp.x - camPos.x, sp.z - camPos.z);
-          if (d > 22 && d < 150) { p.x = sp.x; p.z = sp.z; p.tx = sp.tx; p.tz = sp.tz; break; }
-        }
-      }
-      const w = Math.sin(this.peopleT * p.spd + p.ph) * p.amp;
-      const px = p.x + p.tx * w, pz = p.z + p.tz * w;
-      const bob = Math.abs(Math.cos(this.peopleT * p.spd + p.ph)) * 0.05;
-      const dir = Math.cos(this.peopleT * p.spd + p.ph) >= 0 ? 1 : -1;
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(p.tx * dir, p.tz * dir));
-      V.set(px, bob, pz); S.set(p.sc, p.sc, p.sc);
-      M.compose(V, Q, S);
-      this.peopleMesh.setMatrixAt(i, M);
-    }
-    this.peopleMesh.instanceMatrix.needsUpdate = true;
   }
 
   buildProps() {

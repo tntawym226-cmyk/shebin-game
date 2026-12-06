@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 02:50 v13d';
+const BUILD = '2026-12-07 00:05 v9';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -205,16 +205,15 @@ const P = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, fuel: 0, nitro: 1, pitch: 
 const traffic = [];
 let race = null, skid = null, skidI = 0, rain = null, hlL = null, hlR = null, camH = 0, camMode = 'chase', timeNow = 0;
 const mapCache = {};
-const diag = (v) => { try { localStorage.setItem('diag', String(v)); } catch (e) {} };
 const loadingStep = (txt, p) => { $('ldtext').textContent = txt; $('ldfill').style.width = p + '%'; };
 
 async function ensureWorld() {
   if (worldReady) return;
-  diag('map-start'); const res = await fetch('./map.json'); const map = await res.json(); diag('map-ok');
+  const res = await fetch('./map.json'); const map = await res.json();
   scene = new THREE.Scene(); scene.background = null; scene.fog = new THREE.Fog(0xc6dcee, 120, 1400);
   camera = new THREE.PerspectiveCamera(62, 1, 0.5, 3200);
-  try { world = new World(scene, map, Q); diag('world-ok'); } catch (e) { diag('world-err:' + (e && e.message)); throw e; }
-  diag('world-extra'); scene.traverse((o) => { const m = o.material; if (m && m.isMeshStandardMaterial && m.envMapIntensity !== undefined) m.envMapIntensity = 0.28; });
+  world = new World(scene, map, Q);
+  scene.traverse((o) => { const m = o.material; if (m && m.isMeshStandardMaterial && m.envMapIntensity !== undefined) m.envMapIntensity = 0.28; });
   world.polys.forEach((p) => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (let i = 0; i < p.xz.length; i += 2) { a = Math.min(a, p.xz[i]); c = Math.max(c, p.xz[i]); b = Math.min(b, p.xz[i + 1]); d = Math.max(d, p.xz[i + 1]); } p.bb = [a, b, c, d]; });
   // skid marks
   const sg = new THREE.PlaneGeometry(0.22, 0.8); sg.rotateX(-Math.PI / 2);
@@ -270,12 +269,9 @@ function placeOnRoad(x, z) {
 }
 
 function buildTraffic() {
-  diag('traffic-start');
   traffic.forEach((t) => scene.remove(t.m)); traffic.length = 0;
   const defs = [CARS[0], CARS[1], CARS[2], CARS[3], CARS[4], CARS[6]]; const pal = ['#d9d4c7', '#3f4a5c', '#8d2a22', '#cfd3d8', '#2a5f3e', '#b88a2a', '#1e1f22', '#e8e4da'];
-  const _cq = parseInt((new URLSearchParams(location.search).get('cars') || ''), 10);
-  const N = _cq > 0 ? _cq : (isTouch ? 20 : 26);
-  diag('traffic-n' + N);
+  const N = isTouch ? 12 : 18;
   for (let i = 0; i < N; i++) {
     const d = defs[i % defs.length]; const m = buildCar(d, d.taxi ? '#f4f4f1' : pal[(i * 3) % pal.length], true); m.userData.def = d; scene.add(m);
     traffic.push({ m, p: null, d: 0, dir: 1, v: 0, vt: 7 + Math.random() * 7, wait: 0, def: d });
@@ -373,7 +369,7 @@ async function startGame() {
   if (car) { car.userData.paint.envMapIntensity = ph === 'night' ? 1.7 : 1.1; car.userData.paint.needsUpdate = true; }
   world.setWet(opt.weather === 'rain'); rain.visible = opt.weather === 'rain'; if (rain.visible) scene.fog.color.lerp(new THREE.Color(0x707a86), 0.55);
   resetCar(false); P.fuel = cdef.tank; P.nitro = 1; P.odoAcc = 0; P.hp = 100; P.dead = false; P.driftT = 0; lastTok = save.tokens; updateDmgVisual(); camMode = opt.cam; applyCamMode();
-  clearRace(); if (opt.mode === 'race') setupRace(); buildTraffic(); diag('traffic-ok');
+  clearRace(); if (opt.mode === 'race') setupRace(); buildTraffic();
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
@@ -900,7 +896,6 @@ function frame(now) {
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   if (state === 'drive') { autoQ += 0.5; if (autoQ > 2.5) { autoQ = 0; const pr = renderer.getPixelRatio(); if (fps < 26 && pr > 1.0) renderer.setPixelRatio(Math.max(1.0, pr - 0.2)); else if (fps > 52 && pr < Q.dpr) renderer.setPixelRatio(Math.min(Q.dpr, pr + 0.1)); } }
   if (state === 'menu') {
-    if (!window.__fr) { window.__fr = 1; diag('frame-menu'); }
     if (!showDrag) showRot += dt * 0.35; if (showCar) { showCar.rotation.y = showRot; const d = showCam.userData.dist || 12; showCam.position.set(Math.sin(0.62) * d, d * 0.30 + 0.5, Math.cos(0.62) * d); showCam.lookAt(0, 0.78, 0); showCar.userData.wheels.forEach((w) => (w.spin.rotation.x += dt * 2)); }
     renderer.render(show, showCam); return;
   }
@@ -909,7 +904,7 @@ function frame(now) {
   if (state !== 'drive') return;
   if (race && race.t0 === 0) race.t0 = performance.now();
   let rem = dt; while (rem > 0) { const s = Math.min(rem, 1 / 90); stepCar(s); rem -= s; }
-  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); world.tickPeople(dt, camera.position); updateParts(dt); updateSmoke(dt);
+  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); updateParts(dt); updateSmoke(dt);
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
