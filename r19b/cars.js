@@ -222,9 +222,9 @@ export function buildCar(def, colorHex, lod) {
   if (!lod) {
     const archMat = M('arch', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.85, metalness: 0.15 }));
     for (const w of wheels) {
-      const arch = new THREE.Mesh(new THREE.CylinderGeometry(S.wheel + 0.09, S.wheel + 0.09, 0.17, 12, 1, true, 0, Math.PI), archMat);
-      arch.rotation.z = Math.PI / 2; arch.rotation.y = Math.PI / 2;
-      arch.position.set(w.piv.position.x * 1.01, w.piv.position.y + 0.02, w.piv.position.z);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(S.wheel + 0.07, 0.055, 6, 10, Math.PI), archMat);
+      arch.rotation.y = Math.PI / 2;
+      arch.position.set(w.piv.position.x * 1.01, w.piv.position.y + 0.01, w.piv.position.z);
       arch.castShadow = false; arch.receiveShadow = false; body.add(arch);
     }
   }
