@@ -105,7 +105,7 @@
 <noscript>اللعبة محتاجة JavaScript.</noscript>
 <script type="module" src="./app.js"></script>
 <script>
-  if ('serviceWorker' in navigator) {
+  if ('serviceWorker' in navigator && location.pathname.replace(/index\.html$/, '') === '/shebin-game/') {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (r) {
         r.addEventListener('updatefound', function(){ var w=r.installing; if(w) w.addEventListener('statechange', function(){ if(w.state==='installed' && navigator.serviceWorker.controller){ window.__swUpdated=true; } }); });
