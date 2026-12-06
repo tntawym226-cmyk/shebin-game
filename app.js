@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 04:10 v19b';
+const BUILD = '2026-12-07 04:40 v20';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -374,7 +374,7 @@ async function startGame() {
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
-  $('loading').classList.add('off'); state = 'drive'; resize(); setPhoto(false); guardPush();
+  $('loading').classList.add('off'); state = 'drive'; qApply(); resize(); setPhoto(false); guardPush();
   $('tiltBtn').textContent = 'إمالة الموبايل: ' + (opt.tilt === '1' ? 'شغالة' : 'مقفولة'); setTilt(opt.tilt === '1');
   toast(opt.mode === 'race' ? 'سباق النقاط: روح لكل علامة دهبية بالترتيب' : 'جولة حرة في شبين الكوم', 2600);
   $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; radioSet(radio.st);
@@ -929,10 +929,44 @@ function resize() {
   if (camera) { camera.aspect = w / h; camera.updateProjectionMatrix(); }
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+/* --------------------------------------------------- adaptive quality */
+// Frame rate is measured against the wall clock. The dt cap stays at 0.05 s so a
+// slow device gets fewer, larger steps only down to 20 fps - never a step big
+// enough to push the car through geometry. Quality is what moves instead.
+const Q_PR = [1.0, 0.85, 0.72, 0.6], Q_PEDS = [9999, 130, 80, 45], Q_RING = [1e9, 1e9, 1300, 850];
+let qLevel = 0, qFps = 0, qFrames = 0, qT = 0, qLast = performance.now(), qLow = 0, qHigh = 0, qRing = 1e9;
+function qApply() {
+  const base = (Q && Q.dpr) || 1;
+  renderer.setPixelRatio(Math.max(0.6, Math.min(base, base * Q_PR[qLevel])));
+  qRing = Q_RING[qLevel];
+  if (qRing > 1e8 && world && world.chunkMeshes) for (const m of world.chunkMeshes) m.visible = true;
+  const pm = world && world.peopleMesh;
+  if (pm) { if (pm.userData.n0 === undefined) pm.userData.n0 = pm.count; pm.count = Math.min(pm.userData.n0, Q_PEDS[qLevel]); }
+  resize();
+}
+function governor() {
+  if (state !== 'drive') return;
+  if (qFps < 26) { qLow++; qHigh = 0; } else if (qFps > 45) { qHigh++; qLow = 0; } else { qLow = 0; qHigh = 0; }
+  if (qLow >= 2 && qLevel < 3) { qLevel++; qLow = 0; qApply(); }
+  else if (qHigh >= 6 && qLevel > 0) { qLevel--; qHigh = 0; qApply(); }
+}
+// far building rings are dropped on the low levels; the near ring always stays
+function qCullChunks(camPos) {
+  if (qRing > 1e8 || !world || !world.chunkMeshes) return;
+  const r2 = qRing * qRing;
+  for (const m of world.chunkMeshes) {
+    if (!m.geometry || !m.geometry.boundingSphere) continue;
+    const c = m.geometry.boundingSphere.center;
+    const dx = c.x - camPos.x, dz = c.z - camPos.z;
+    m.visible = dx * dx + dz * dz < r2;
+  }
+}
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow = now / 1000;
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
-  if (state === 'drive') { autoQ += 0.5; if (autoQ > 2.5) { autoQ = 0; const pr = renderer.getPixelRatio(); if (fps < 26 && pr > 1.0) renderer.setPixelRatio(Math.max(1.0, pr - 0.2)); else if (fps > 52 && pr < Q.dpr) renderer.setPixelRatio(Math.min(Q.dpr, pr + 0.1)); } }
+  // real frames per second (wall clock, not the dt-capped simulation rate)
+  qFrames++; const rdt = Math.min(1, (now - qLast) / 1000); qLast = now; qT += rdt;
+  if (qT >= 1) { qFps = qFrames / qT; qFrames = 0; qT = 0; governor(); }
   if (state === 'menu') {
     if (!showDrag) showRot += dt * 0.35; if (showCar) { showCar.rotation.y = showRot; const d = showCam.userData.dist || 12; showCam.position.set(Math.sin(0.62) * d, d * 0.30 + 0.5, Math.cos(0.62) * d); showCam.lookAt(0, 0.78, 0); showCar.userData.wheels.forEach((w) => (w.spin.rotation.x += dt * 2)); }
     renderer.render(show, showCam); return;
@@ -942,7 +976,7 @@ function frame(now) {
   if (state !== 'drive') return;
   if (race && race.t0 === 0) race.t0 = performance.now();
   let rem = dt; while (rem > 0) { const s = Math.min(rem, 1 / 90); stepCar(s); rem -= s; }
-  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); world.tickPeople(dt, camera.position); updateParts(dt); updateSmoke(dt);
+  updateTraffic(dt); updateCarVisual(dt); updateCamera(dt); world.follow(camera.position, dt, car.position); world.tickPeople(dt, camera.position); qCullChunks(camera.position); updateParts(dt); updateSmoke(dt);
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
