@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 23:05 v33';
+const BUILD = '2026-12-08 23:55 v36';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -285,6 +285,7 @@ function respawnTraffic(t, initial) {
     const ang = Math.random() * 6.28, r = (initial ? 50 : 160) + Math.random() * 200; const x = P.x + Math.cos(ang) * r, z = P.z + Math.sin(ang) * r;
     const ri = world.roadAt(x, z); if (!ri.seg || ri.d > 40 || ri.seg.cls > 2) continue;
     const poly = world.polys[ri.seg.p]; const c = polyLen(poly); if (c[c.length - 1] < 25) continue;
+    { let blocked = false; for (const o of traffic) { if (o === t || !o.p || !o.m.visible) continue; if (Math.hypot(o.m.position.x - x, o.m.position.z - z) < 8) { blocked = true; break; } } if (blocked) continue; }
     const s = ri.seg; const k = poly.xz.length; let idx = 0; for (let i = 0; i < c.length - 1; i++) { const a = poly.xz[i * 2], b = poly.xz[i * 2 + 1]; if (a === s.x0 && b === s.z0) { idx = i; break; } }
     t.p = poly; t.d = c[idx] + Math.random() * (c[idx + 1] - c[idx]); t.dir = Math.random() < 0.5 ? 1 : -1; t.v = 0; t.vt = (poly.cls === 0 ? 11 : 7) + Math.random() * 5; t.wait = 0; return;
   }
@@ -298,7 +299,7 @@ function trafficPose(t) {
 }
 const ROADW = (c) => [14, 10, 8, 5.6][c];
 function updateTraffic(dt) {
-  for (const t of traffic) {
+  for (let ti = 0; ti < traffic.length; ti++) { const t = traffic[ti];
     if (!t.p) { if (Math.random() < 0.05) respawnTraffic(t, false); continue; }
     const pose0 = trafficPose(t); const dxp = P.x - pose0.x, dzp = P.z - pose0.z; const dist = Math.hypot(dxp, dzp);
     if (dist > 420) { respawnTraffic(t, false); continue; }
@@ -313,6 +314,12 @@ function updateTraffic(dt) {
     const pose = trafficPose(t); t.m.visible = true; t.m.position.set(pose.x, 0, pose.z);
     let dh = pose.h - t.m.rotation.y; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); t.m.rotation.y += dh * Math.min(1, dt * 6);
     t.m.userData.wheels.forEach((w) => (w.spin.rotation.x += (t.v * dt) / t.m.userData.wheelR));
+    // traffic must not overlap traffic: brake and back off from any car too close
+    for (let oi = ti + 1; oi < traffic.length; oi++) {
+      const o = traffic[oi]; if (!o.p || !o.m.visible) continue;
+      const gap = Math.hypot(o.m.position.x - t.m.position.x, o.m.position.z - t.m.position.z);
+      if (gap < 5.4) { const push = (5.4 - gap) * 0.55; t.d -= t.dir * push; o.d -= o.dir * push; t.v = Math.min(t.v, 2); o.v = Math.min(o.v, 2); }
+    }
   }
 }
 
@@ -908,6 +915,8 @@ function drawMini() {
     if (inside) { c.fillStyle = '#241a06'; c.fillRect(sx - 1.2, sy - 3.4, 2.4, 4.2); c.fillRect(sx - 3.2, sy - 1.2, 6.4, 1.6); }
   }
   if (lowM && nsM.s) { const [ax, ay] = tp(nsM.s.x, nsM.s.z); c.save(); c.setLineDash([5, 5]); c.strokeStyle = 'rgba(255,210,58,.75)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); const ddx = ax - cx, ddy = ay - cy, dl = Math.hypot(ddx, ddy) || 1, cl = Math.min(dl, R - 11); c.lineTo(cx + ddx / dl * cl, cy + ddy / dl * cl); c.stroke(); c.restore(); }
+  if (waypoint && routePath && routePath.length > 1) { c.beginPath(); for (let i = 0; i < routePath.length; i++) { const [qx, qy] = tp(routePath[i].x, routePath[i].z); i ? c.lineTo(qx, qy) : c.moveTo(qx, qy); } c.strokeStyle = 'rgba(95,178,255,.85)'; c.lineWidth = 2.6; c.stroke(); }
+  else if (waypoint) { let [wx3, wy3] = tp(waypoint.x, waypoint.z); const dx3 = wx3 - cx, dy3 = wy3 - cy, d3 = Math.hypot(dx3, dy3) || 1; const cl3 = Math.min(d3, R - 11); c.save(); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(95,178,255,.8)'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + dx3 / d3 * cl3, cy + dy3 / d3 * cl3); c.stroke(); c.restore(); }
   if (waypoint) { let [wx2, wy2] = tp(waypoint.x, waypoint.z); const dxw = wx2 - cx, dyw = wy2 - cy, dw = Math.hypot(dxw, dyw); if (dw > R - 12) { wx2 = cx + (dxw / dw) * (R - 12); wy2 = cy + (dyw / dw) * (R - 12); } c.fillStyle = '#ff5a4a'; c.beginPath(); c.moveTo(wx2, wy2 - 6); c.lineTo(wx2 + 5, wy2 + 4); c.lineTo(wx2 - 5, wy2 + 4); c.closePath(); c.fill(); }
   if (race && !race.done) { const t = race.pts[race.i]; let [sx, sy] = tp(t[0], t[1]); const dx = sx - cx, dy = sy - cy, d = Math.hypot(dx, dy); if (d > R - 12) { sx = cx + (dx / d) * (R - 12); sy = cy + (dy / d) * (R - 12); } c.fillStyle = '#ffc83a'; c.beginPath(); c.arc(sx, sy, 6, 0, 7); c.fill(); }
   for (const t of traffic) { if (!t.p) continue; const [sx, sy] = tp(t.m.position.x, t.m.position.z); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
@@ -1081,6 +1090,21 @@ function drawMap() {
     c.lineWidth = 2; c.strokeStyle = '#241a06'; c.stroke();
     c.fillStyle = '#241a06'; c.fillRect(q[0] - 1.6, q[1] - 4.4, 3.2, 5.4); c.fillRect(q[0] - 4.2, q[1] - 1.6, 8.4, 2.2);
   }
+  // route to the marker
+  if (waypoint) {
+    refreshRoute();
+    if (routePath && routePath.length > 1) {
+      c.beginPath();
+      for (let i = 0; i < routePath.length; i++) { const q = tp(routePath[i].x, routePath[i].z); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
+      c.strokeStyle = 'rgba(10,14,20,.9)'; c.lineWidth = 9; c.stroke();
+      c.strokeStyle = '#5fb2ff'; c.lineWidth = 5; c.stroke();
+    } else {
+      const a0 = tp(P.x, P.z), b0 = tp(waypoint.x, waypoint.z);
+      c.save(); c.setLineDash([9, 7]); c.beginPath(); c.moveTo(a0[0], a0[1]); c.lineTo(b0[0], b0[1]);
+      c.strokeStyle = 'rgba(10,14,20,.85)'; c.lineWidth = 8; c.stroke();
+      c.strokeStyle = '#5fb2ff'; c.lineWidth = 4; c.stroke(); c.restore();
+    }
+  }
   // waypoint
   if (waypoint) {
     const q = tp(waypoint.x, waypoint.z);
@@ -1102,6 +1126,66 @@ function updateWayNav() {
   wayArEl.style.transform = 'rotate(' + ((Math.atan2(dx, dz) - P.h) * 180 / Math.PI).toFixed(0) + 'deg)';
   wayDistEl.textContent = d < 12 ? 'وصلت' : Math.max(10, Math.round(d / 10) * 10) + ' م';
 }
+let roadGraph = null, routePath = null, routeAt = 0, routeFrom = null;
+function buildRoadGraph() {
+  const nodes = new Map();
+  const kOf = (x, z) => Math.round(x / 2.5) * 100003 + Math.round(z / 2.5);
+  const node = (x, z) => { const k = kOf(x, z); let n = nodes.get(k); if (!n) { n = { x, z, adj: [] }; nodes.set(k, n); } return n; };
+  for (const p of world.polys) {
+    if (p.det !== 0 || p.cls > 2) continue;
+    const a = p.xz; let prev = null;
+    for (let i = 0; i < a.length; i += 2) {
+      const n = node(a[i], a[i + 1]);
+      if (prev && prev !== n) { const w = Math.hypot(n.x - prev.x, n.z - prev.z); if (w > 0.5 && w < 220) { prev.adj.push([n, w]); n.adj.push([prev, w]); } }
+      prev = n;
+    }
+  }
+  // stitch: join nodes that sit within 6 m of each other (road ends, junctions drawn as separate ways)
+  const list = [...nodes.values()], CS = 12, cells = new Map();
+  for (const n of list) { const k = Math.round(n.x / CS) * 100003 + Math.round(n.z / CS); let a = cells.get(k); if (!a) { a = []; cells.set(k, a); } a.push(n); }
+  for (const n of list) {
+    const gx = Math.round(n.x / CS), gz = Math.round(n.z / CS); let added = 0;
+    for (let i = -1; i <= 1 && added < 4; i++) for (let j = -1; j <= 1 && added < 4; j++) {
+      const a = cells.get((gx + i) * 100003 + (gz + j)); if (!a) continue;
+      for (const m of a) {
+        if (m === n || added >= 4) continue;
+        const w = Math.hypot(m.x - n.x, m.z - n.z); if (w < 0.5 || w > 6) continue;
+        if (n.adj.some((e) => e[0] === m)) continue;
+        n.adj.push([m, w * 1.2]); m.adj.push([n, w * 1.2]); added++;
+      }
+    }
+  }
+  roadGraph = { list };
+  return roadGraph;
+}
+function nearestNode(x, z) { if (!roadGraph) buildRoadGraph(); let b = null, bd = 1e18; for (const n of roadGraph.list) { const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z); if (d < bd) { bd = d; b = n; } } return b; }
+function findRoute(sx, sz, tx, tz) {
+  const A = nearestNode(sx, sz), B = nearestNode(tx, tz); if (!A || !B) return null;
+  const h = (n) => Math.hypot(n.x - B.x, n.z - B.z);
+  const gs = new Map(), came = new Map(), heap = [];
+  const push = (f, n) => { heap.push([f, n]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp; i = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; const tmp = heap[m]; heap[m] = heap[i]; heap[i] = tmp; i = m; } } return top; };
+  gs.set(A, 0); push(h(A), A);
+  let pops = 0, found = false;
+  while (heap.length && pops++ < 80000) {
+    const n = pop()[1]; if (n === B) { found = true; break; }
+    const gn = gs.get(n) || 0;
+    for (const e of n.adj) { const m = e[0], ng = gn + e[1]; if (ng < (gs.get(m) === undefined ? 1e18 : gs.get(m))) { gs.set(m, ng); came.set(m, n); push(ng + h(m), m); } }
+  }
+  if (!found) return null;
+  const path = []; let c = B, guard = 0;
+  while (c && guard++ < 20000) { path.push({ x: c.x, z: c.z }); if (c === A) break; c = came.get(c); }
+  path.reverse();
+  if (path.length < 2) return null;
+  return path;
+}
+function refreshRoute() {
+  if (!waypoint || !world) { routePath = null; return; }
+  if (routePath && routeFrom && Math.hypot(P.x - routeFrom.x, P.z - routeFrom.z) < 70) return;
+  routeFrom = { x: P.x, z: P.z };
+  try { routePath = findRoute(P.x, P.z, waypoint.x, waypoint.z); } catch (e) { routePath = null; }
+  routeAt = performance.now();
+}
 function openMap() {
   if (state !== 'drive') return;
   state = 'map'; mapOpen = true; document.body.classList.add('map-open'); mapWrapEl.classList.remove('hidden'); drawMap();
@@ -1109,12 +1193,12 @@ function openMap() {
 function closeMap() { if (!mapOpen) return; mapOpen = false; document.body.classList.remove('map-open'); mapWrapEl.classList.add('hidden'); state = 'drive'; updateWayNav(); }
 document.getElementById('mapBtn').onclick = openMap;
 document.getElementById('mapClose').onclick = closeMap;
-document.getElementById('mapClear').onclick = () => { waypoint = null; if (save) { delete save.wp; persist(); } drawMap(); updateWayNav(); toast('اتشالت العلامة', 1500); };
+document.getElementById('mapClear').onclick = () => { waypoint = null; routePath = null; routeFrom = null; if (save) { delete save.wp; persist(); } drawMap(); updateWayNav(); toast('اتشالت العلامة', 1500); };
 document.getElementById('mapZoom').onclick = (ev) => { mapZoom = mapZoom > 0.3 ? 0.16 : 0.62; ev.currentTarget.textContent = mapZoom > 0.3 ? 'بعيد' : 'تكبير'; drawMap(); };
 mapCv.onclick = (ev) => {
   const r = mapCv.getBoundingClientRect(); const g = mapGeom();
   const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
-  waypoint = { x: P.x + (sx - g.W / 2) / g.sc, z: P.z + (sy - g.H / 2) / g.sc };
+  waypoint = { x: P.x + (sx - g.W / 2) / g.sc, z: P.z + (sy - g.H / 2) / g.sc }; routePath = null; routeFrom = null;
   if (save) { save.wp = waypoint; persist(); }
   drawMap(); toast('اتحددت علامة · ' + Math.round(Math.hypot(waypoint.x - P.x, waypoint.z - P.z)) + ' م', 2200);
 };
@@ -1362,5 +1446,5 @@ if (garageEl) {
   garageEl.appendChild(gs);
 }
 
-window.__game = { P, opt, save, updateFuelGuide, nearestStation, openMap, closeMap, drawMap, get waypoint() { return waypoint; }, setWaypoint(x, z) { waypoint = { x, z }; if (save) { save.wp = waypoint; persist(); } }, districtAt, get districts() { return districts; }, build: BUILD, get parts() { return save.parts; }, get partLvl() { return partLvl; }, openShop, closeShop, buyPartById(id) { const p = SHOP_PARTS.find((x) => x.id === id); return buyPart(p); }, defWithParts, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
+window.__game = { P, opt, save, updateFuelGuide, nearestStation, openMap, closeMap, drawMap, findRoute, refreshRoute, get route() { return routePath; }, get graph() { return roadGraph; }, get waypoint() { return waypoint; }, setWaypoint(x, z) { waypoint = { x, z }; if (save) { save.wp = waypoint; persist(); } }, districtAt, get districts() { return districts; }, build: BUILD, get parts() { return save.parts; }, get partLvl() { return partLvl; }, openShop, closeShop, buyPartById(id) { const p = SHOP_PARTS.find((x) => x.id === id); return buyPart(p); }, defWithParts, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
 boot();
