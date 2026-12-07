@@ -808,9 +808,11 @@ export class World {
     }
     // lamps: pole + arm + head
     const lampGeos = [];
-    const poleG = new THREE.CylinderGeometry(0.07, 0.1, 7.5, 6); poleG.translate(0, 3.75, 0);
-    const armG = new THREE.BoxGeometry(0.08, 0.08, 2.0); armG.translate(0, 7.45, 1.0);
-    const headG = new THREE.BoxGeometry(0.4, 0.12, 0.9); headG.translate(0, 7.4, 1.9);
+    // a pole thinner than a pixel at 100 m leaves the head floating in the sky, which reads as a
+    // water tank hanging over the street: keep the mast chunky and pull the head in close
+    const poleG = new THREE.CylinderGeometry(0.13, 0.17, 7.5, 6); poleG.translate(0, 3.75, 0);
+    const armG = new THREE.BoxGeometry(0.14, 0.14, 1.5); armG.translate(0, 7.42, 0.75);
+    const headG = new THREE.BoxGeometry(0.34, 0.13, 0.72); headG.translate(0, 7.34, 1.4);
     const merge = (geos, mats) => geos;
     const chunkBy = (arr, size) => { const mp = new Map(); for (const a of arr) { const k = Math.floor(a[0] / size) * 1000 + Math.floor(a[1] / size); let l = mp.get(k); if (!l) mp.set(k, l = []); l.push(a); } return [...mp.values()]; };
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: 0.6, metalness: 0.6 });
