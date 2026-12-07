@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 21:30 v28';
+const BUILD = '2026-12-08 22:00 v30';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -227,7 +227,7 @@ function loadThumbs() {
 
 /* ------------------------------------------------- driving: game objects */
 let car = null, cdef = null;
-const P = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, fuel: 0, nitro: 1, pitch: 0, roll: 0, yawRate: 0, spin: 0, shake: 0, odoAcc: 0, vf: 0, vl: 0, bump: 0, brakeOn: false, hp: 100, dead: false, repairT: 0, driftT: 0 };
+const P = { x: 0, z: 0, h: 0, vx: 0, vz: 0, steer: 0, fuel: 0, nitro: 1, pitch: 0, roll: 0, yawRate: 0, spin: 0, shake: 0, odoAcc: 0, vf: 0, vl: 0, bump: 0, brakeOn: false, hp: 100, dead: false, repairT: 0, driftT: 0, energy: 100, boostT: 0, boostName: '' };
 const traffic = [];
 let race = null, skid = null, skidI = 0, rain = null, hlL = null, hlR = null, camH = 0, camMode = 'chase', timeNow = 0;
 const mapCache = {};
@@ -328,7 +328,7 @@ function buildPlayer() {
     b.castShadow = false; car.userData.body.add(b); dents.push(b);
   }
   car.userData.dents = dents;
-  P.hp = 100; P.dead = false; P.repairT = 0;
+  P.hp = 100; P.dead = false; P.repairT = 0; P.energy = 100; P.boostT = 0; P.boostName = '';
   updateDmgVisual();
 }
 
@@ -366,7 +366,7 @@ async function startGame() {
   initAudio(); $('startBtn').disabled = true; $('startBtn').textContent = 'بنجهّز الشوارع...';
   try { if (!worldReady) { $('loading').classList.remove('off'); loadingStep('بنبني شوارع شبين الكوم من خريطة حقيقية...', 40); await new Promise((r) => setTimeout(r, 40)); await ensureWorld(); } } catch (e) { console.error(e); toast('حصلت مشكلة في تحميل الخريطة'); $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; $('loading').classList.add('off'); return; }
   buildPlayer(); const ph = phaseNow(); const PH = world.setTime(ph);
-  scene.environment = envOut[ph]; scene.fog.color.set(PH.fog); scene.fog.near = 55; scene.fog.far = opt.weather === 'rain' ? 440 : 980; renderer.toneMappingExposure = PH.exp;
+  scene.environment = envOut[ph]; scene.fog.color.set(PH.fog); scene.fog.near = ph === 'day' ? 95 : 55; scene.fog.far = opt.weather === 'rain' ? 440 : (ph === 'day' ? 1300 : 980); renderer.toneMappingExposure = PH.exp;
   if (car) { car.userData.paint.envMapIntensity = ph === 'night' ? 1.7 : 1.1; car.userData.paint.needsUpdate = true; }
   world.setWet(opt.weather === 'rain'); rain.visible = opt.weather === 'rain'; if (rain.visible) scene.fog.color.lerp(new THREE.Color(0x707a86), 0.55);
   resetCar(false); P.fuel = cdef.tank; P.nitro = 1; P.odoAcc = 0; P.hp = 100; P.dead = false; P.driftT = 0; lastTok = save.tokens; updateDmgVisual(); camMode = opt.cam; applyCamMode();
@@ -706,6 +706,11 @@ function drawCockpit() {
 
 /* ------------------------------------------------------------- physics */
 function stepCar(dt) {
+  if (P.boostT > 0) { P.boostT = Math.max(0, P.boostT - dt); if (P.boostT === 0) P.boostName = ''; }
+  if (Math.hypot(P.vx, P.vz) > 8) P.energy = Math.max(0, P.energy - dt / 12);
+  const boostOn = P.boostT > 0, lowE = P.energy < 20;
+  const steerMul = (boostOn ? 1.14 : 1) * (lowE ? 0.82 : 1);
+  const gripMul = (boostOn ? 1.10 : 1) * (lowE ? 0.95 : 1);
   const topMS = (cdef.top / 3.6) * (inp.nitro && P.nitro > 0.02 ? (cdef.nitroBoost || 1.22) : 1);
   const fx = Math.sin(P.h), fz = Math.cos(P.h), rx = Math.cos(P.h), rz = -Math.sin(P.h);
   let vf = P.vx * fx + P.vz * fz, vl = P.vx * rx + P.vz * rz;
@@ -724,13 +729,13 @@ function stepCar(dt) {
   if (nit) P.nitro = Math.max(0, P.nitro - dt * 0.28 / (cdef.nitroK || 1)); else P.nitro = Math.min(1, P.nitro + dt * (inp.nitro ? 0 : 0.06));
   // steering
   const sIn = clamp((inp.l ? -1 : 0) + (inp.r ? 1 : 0) + inp.tilt, -1, 1) * -1; // left = positive yaw
-  const sp = Math.abs(vf), maxS = lerp(0.62, 0.15, clamp(sp / ((cdef.top / 3.6) * 0.9), 0, 1)) * (cdef.steer / 2.5);
+  const sp = Math.abs(vf), maxS = lerp(0.62, 0.15, clamp(sp / ((cdef.top / 3.6) * 0.9), 0, 1)) * (cdef.steer / 2.5) * steerMul;
   const tgt = sIn * maxS; P.steer = lerp(P.steer, tgt, 1 - Math.exp(-(Math.abs(tgt) > Math.abs(P.steer) ? 9 : 12) * dt));
   const wb = cdef.len * 0.62; let om = (vf / wb) * Math.tan(P.steer) * 1.05;
   if (inp.hand) om *= 1.35; om = clamp(om, -2.6, 2.6);
   P.h += om * dt; P.yawRate = om;
   // grip
-  const gk = cdef.grip * (inp.hand ? 0.28 : 1.05) * (off ? 0.7 : 1) * (opt.weather === 'rain' ? 0.72 : 1);
+  const gk = cdef.grip * (inp.hand ? 0.28 : 1.05) * (off ? 0.7 : 1) * (opt.weather === 'rain' ? 0.72 : 1) * gripMul;
   vl *= Math.exp(-gk * dt);
   if (inp.hand) vf *= Math.exp(-0.5 * dt);
   const nfx = Math.sin(P.h), nfz = Math.cos(P.h), nrx = Math.cos(P.h), nrz = -Math.sin(P.h);
@@ -865,6 +870,8 @@ function drawGauge() {
   // fuel & nitro bars
   const bar = (x, y, w, h, v, col) => { c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(x, y, w, h); c.fillStyle = col; c.fillRect(x, y, w * clamp(v, 0, 1), h); };
   const fr = P.fuel / cdef.tank; bar(100, 262, 120, 7, fr, fr < 0.15 ? '#ff5a4a' : '#6ee7a0'); bar(100, 276, 120, 7, P.nitro, '#5fb2ff');
+  const er = P.energy / 100; if (er < 0.35) bar(100, 290, 120, 7, er, er < 0.15 ? '#ff5a4a' : '#ffd166');
+  if (P.boostT > 0) { c.textAlign = 'center'; c.font = '800 12px sans-serif'; c.fillStyle = '#ffd166'; c.fillText((P.boostName || 'نشاط') + ' ' + Math.ceil(P.boostT) + 'ث', cx, cy - 64); }
   c.font = '600 11px sans-serif'; c.fillStyle = '#a9adb8'; c.textAlign = 'right'; c.fillText('بنزين', 94, 266); c.fillText('نيترو', 94, 280); c.textAlign = 'center';
 }
 function drawMini() {
@@ -1037,6 +1044,14 @@ shopStyle.textContent = `
 #shop .pips i{width:26px;height:6px;border-radius:4px;background:#2a3743}
 #shop .pips i.on{background:linear-gradient(90deg,#ffd479,#ff9d3d)}
 #shop .part-note{font-size:12.5px;color:#9fb0c0}
+#shop .mk-hd{font-size:13px;font-weight:800;color:#ffd479;letter-spacing:.4px;margin:6px 2px -2px;padding-top:4px}
+#shop .mk{display:flex;align-items:center;gap:10px;width:100%;text-align:right;background:#161f29;border:1px solid #26333f;border-radius:14px;padding:9px 12px;font:inherit;color:#fff;transition:border-color .15s,background .15s}
+#shop .mk.bought{border-color:#5ac47a;background:#16281d}
+#shop .mk .ico{font-size:19px;width:24px;text-align:center}
+#shop .mk .nm{flex:1;display:flex;flex-direction:column;gap:2px}
+#shop .mk .nm b{font-size:14.5px;font-weight:700}
+#shop .mk .nm i{font-size:11.5px;font-style:normal;color:#9fb0c0}
+#shop .mk .pr{font-size:13px;font-weight:700;color:#8ce39a;white-space:nowrap}
 #shop .part-fx{font-size:12px;color:#7fe0a1;margin-top:4px;min-height:16px}
 #shop .buy{margin-top:10px;width:100%;padding:11px;border-radius:12px;border:0;font:inherit;font-size:14.5px;font-weight:700;
   background:linear-gradient(180deg,#ffd479,#f0a52c);color:#20180a}
@@ -1050,9 +1065,9 @@ shopStyle.textContent = `
 document.head.appendChild(shopStyle);
 
 function shopRender() {
-  shopEl.innerHTML = `<div class="sh-top"><button class="sh-back">رجوع</button><div class="sh-t">محل قطع الغيار</div><div class="sh-tok">🪙 <b>0</b></div></div>
-    <div class="sh-note">القطع بتركب على كل عربياتك وبتفضل محفوظة بعد ما تقفل اللعبة.</div>
-    <div class="sh-list">${SHOP_PARTS.map((p) => `<div class="part" data-id="${p.id}">
+  shopEl.innerHTML = `<div class="sh-top"><button class="sh-back">رجوع</button><div class="sh-t">سوبر ماركت المحطة</div><div class="sh-tok">🪙 <b>0</b></div></div>
+    <div class="sh-note">أكل وشرب وحاجات للطريق، والقطع بتركب على كل عربياتك.</div>
+    <div class="sh-list">${marketHtml()}<div class="mk-hd">قطع غيار العربية</div>${SHOP_PARTS.map((p) => `<div class="part" data-id="${p.id}">
       <div class="part-top"><b>${p.name}</b><span class="lvl"></span></div>
       <div class="pips"><i></i><i></i><i></i></div>
       <div class="part-note">${p.note}</div>
@@ -1063,6 +1078,53 @@ function shopRender() {
     const p = SHOP_PARTS.find((x) => x.id === el.dataset.id);
     el.querySelector('.buy').onclick = () => buyPart(p, el);
   });
+  shopEl.querySelectorAll('.mk').forEach((el) => { el.onclick = () => buyItem(el.dataset.id, el); });
+}
+
+/* --------------------------------------------------- station mini-market */
+const MKT_CATS = [
+  { id: 'drink', name: 'مشروبات' },
+  { id: 'food', name: 'أكل وسندوتشات' },
+  { id: 'snack', name: 'حلويات وسناكس' },
+  { id: 'car', name: 'حاجات العربية' },
+];
+const MKT_ITEMS = [
+  { id: 'turkey', cat: 'drink', ico: '☕', name: 'قهوة تركي', price: 25, note: '+35 طاقة · نشاط ٩٠ ث', e: { energy: 35, boost: 90, bname: 'نشاط' } },
+  { id: 'nescafe', cat: 'drink', ico: '🥤', name: 'نسكافيه بارد', price: 20, note: '+25 طاقة · نشاط ٦٠ ث', e: { energy: 25, boost: 60, bname: 'نشاط' } },
+  { id: 'tea', cat: 'drink', ico: '🍵', name: 'شاي', price: 15, note: '+20 طاقة', e: { energy: 20 } },
+  { id: 'redbull', cat: 'drink', ico: '⚡', name: 'مشروب طاقة', price: 45, note: '+60 طاقة · نشاط ١٥٠ ث', e: { energy: 60, boost: 150, bname: 'نشاط' } },
+  { id: 'water', cat: 'drink', ico: '💧', name: 'مياه معدنية', price: 10, note: '+15 طاقة', e: { energy: 15 } },
+  { id: 'mango', cat: 'drink', ico: '🧃', name: 'عصير مانجو', price: 20, note: '+25 طاقة', e: { energy: 25 } },
+  { id: 'soda', cat: 'drink', ico: '🥫', name: 'مشروب غازي', price: 15, note: '+18 طاقة', e: { energy: 18 } },
+  { id: 'foul', cat: 'food', ico: '🥙', name: 'ساندوتش فول', price: 25, note: '+35 طاقة', e: { energy: 35 } },
+  { id: 'cheese', cat: 'food', ico: '🧀', name: 'ساندوتش جبنة', price: 25, note: '+32 طاقة', e: { energy: 32 } },
+  { id: 'croissant', cat: 'food', ico: '🥐', name: 'كرواسون', price: 20, note: '+22 طاقة', e: { energy: 22 } },
+  { id: 'biscuit', cat: 'snack', ico: '🍪', name: 'بسكويت', price: 12, note: '+12 طاقة', e: { energy: 12 } },
+  { id: 'chips', cat: 'snack', ico: '🥔', name: 'شيبسي', price: 12, note: '+10 طاقة', e: { energy: 10 } },
+  { id: 'choco', cat: 'snack', ico: '🍫', name: 'شوكولاتة', price: 15, note: '+15 طاقة', e: { energy: 15 } },
+  { id: 'dates', cat: 'snack', ico: '🌴', name: 'تمر', price: 10, note: '+12 طاقة', e: { energy: 12 } },
+  { id: 'jerry', cat: 'car', ico: '🛢️', name: 'جركن بنزين ١٥ لتر', price: 25, note: 'بيملا التانك على طول', e: { fuel: 15 } },
+  { id: 'repair', cat: 'car', ico: '🔧', name: 'طقم إصلاح', price: 120, note: '+40 حالة للعربية', e: { hp: 40 } },
+  { id: 'inflate', cat: 'car', ico: '🛞', name: 'منفاخ كاوتش', price: 60, note: 'تحكم أحسن ١٢٠ ث', e: { boost: 120, bname: 'تحكم' } },
+];
+function mktItem(id) { return MKT_ITEMS.find((x) => x.id === id); }
+function marketHtml() {
+  return MKT_CATS.map((c) => `<div class="mk-hd">${c.name}</div>` + MKT_ITEMS.filter((i) => i.cat === c.id).map((i) => `<button class="mk" data-id="${i.id}"><span class="ico">${i.ico}</span><span class="nm"><b>${i.name}</b><i>${i.note}</i></span><span class="pr">🪙 ${i.price}</span></button>`).join('')).join('');
+}
+function buyItem(id, el) {
+  const it = mktItem(id); if (!it) return false;
+  if (save.tokens < it.price) { toast('محتاج ' + Math.ceil(it.price - save.tokens) + ' توكن كمان', 1800); return false; }
+  save.tokens -= it.price; persist();
+  const e = it.e;
+  if (e.energy) P.energy = Math.min(100, P.energy + e.energy);
+  if (e.boost) { P.boostT = Math.max(P.boostT, e.boost); P.boostName = e.bname || 'نشاط'; }
+  if (e.fuel) { try { P.fuel = Math.min(cdef.tank, P.fuel + e.fuel); } catch (err) { P.fuel += e.fuel; } }
+  if (e.hp) { P.hp = Math.min(100, P.hp + e.hp); if (P.hp > 0) P.dead = false; try { updateDmgVisual(); } catch (err) {} }
+  blip(760, 0.16, 'triangle', 0.4); blip(1040, 0.2, 'triangle', 0.3);
+  if (el) { el.classList.add('bought'); setTimeout(() => el.classList.remove('bought'), 500); }
+  shopRefresh(); try { updateHud(0.2); } catch (err) {}
+  toast(it.name + ' · ' + it.note, 1900);
+  return true;
 }
 function shopRefresh() {
   const tokEl = shopEl.querySelector('.sh-tok b'); if (tokEl) tokEl.textContent = Math.floor(save.tokens);
