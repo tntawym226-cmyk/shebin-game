@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 22:45 v32';
+const BUILD = '2026-12-08 23:05 v33';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -302,6 +302,8 @@ function updateTraffic(dt) {
     if (!t.p) { if (Math.random() < 0.05) respawnTraffic(t, false); continue; }
     const pose0 = trafficPose(t); const dxp = P.x - pose0.x, dzp = P.z - pose0.z; const dist = Math.hypot(dxp, dzp);
     if (dist > 420) { respawnTraffic(t, false); continue; }
+    // never let a traffic car sit inside the player: stop it and back it off
+    if (dist < 6.5) { t.v = Math.min(t.v, 0); t.wait = Math.max(t.wait || 0, 0.4); if (dist < 4.4) t.d -= t.dir * (4.4 - dist); }
     let target = t.vt; const fx = Math.sin(pose0.h), fz = Math.cos(pose0.h);
     const ahead = (ox, oz) => { const rx = ox - pose0.x, rz = oz - pose0.z; const f = rx * fx + rz * fz, s = Math.abs(rx * fz - rz * fx); return f > 0 && f < 11 + t.v * 0.8 && s < 2.4; };
     if (ahead(P.x, P.z)) target = 0; else for (const o of traffic) if (o !== t && o.p && o.m.visible) { if (ahead(o.m.position.x, o.m.position.z)) { target = 0; break; } }
@@ -1108,7 +1110,7 @@ function closeMap() { if (!mapOpen) return; mapOpen = false; document.body.class
 document.getElementById('mapBtn').onclick = openMap;
 document.getElementById('mapClose').onclick = closeMap;
 document.getElementById('mapClear').onclick = () => { waypoint = null; if (save) { delete save.wp; persist(); } drawMap(); updateWayNav(); toast('اتشالت العلامة', 1500); };
-document.getElementById('mapZoom').onclick = (ev) => { mapZoom = mapZoom > 0.3 ? 0.16 : 0.62; ev.currentTarget.textContent = mapZoom > 0.3 ? 'تكبير' : 'بعيد'; drawMap(); };
+document.getElementById('mapZoom').onclick = (ev) => { mapZoom = mapZoom > 0.3 ? 0.16 : 0.62; ev.currentTarget.textContent = mapZoom > 0.3 ? 'بعيد' : 'تكبير'; drawMap(); };
 mapCv.onclick = (ev) => {
   const r = mapCv.getBoundingClientRect(); const g = mapGeom();
   const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
