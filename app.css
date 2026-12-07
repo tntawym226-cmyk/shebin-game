@@ -81,7 +81,7 @@ html[dir=rtl] .st i b{inset:0 0 0 auto}
 .cta:active{transform:scale(.98)}
 .ghost{height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:600;width:100%}
 .link{color:var(--gold);font-size:12px;text-decoration:underline}
-.code-row{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:-4px}
+.code-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;margin-top:-4px}
 .osm{font-size:10px;color:#7d838f}
 .opt label{display:block;font-size:12px;color:var(--gold);margin-bottom:5px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
