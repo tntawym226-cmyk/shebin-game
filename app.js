@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 22:35 v31';
+const BUILD = '2026-12-08 22:45 v32';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -319,6 +319,15 @@ function buildPlayer() {
   cdef = defWithParts(save.sel); car = buildCar(cdef, colorOf(cdef.id)); car.rotation.order = 'YXZ'; scene.add(car);
   hlL = new THREE.SpotLight(0xfff0d0, 0, 120, 0.55, 0.6, 1.2); hlR = hlL.clone();
   for (const [l, sx] of [[hlL, -1], [hlR, 1]]) { l.position.set(sx * cdef.wid * 0.3, 0.75, cdef.len / 2 - 0.2); const tg = new THREE.Object3D(); tg.position.set(sx * cdef.wid * 0.3, 0.2, cdef.len / 2 + 30); car.add(l, tg); l.target = tg; }
+  // light bloom: soft additive glows so the head and tail lights read at distance
+  const glowTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g2 = cv.getContext('2d'); const rg = g2.createRadialGradient(32, 32, 1, 32, 32, 31); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.3, 'rgba(255,255,255,.5)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+  const glows = [];
+  for (const [sx, zz, col] of [[-1, 1, 0xfff2d0], [1, 1, 0xfff2d0], [-1, -1, 0xff2a2a], [1, -1, 0xff2a2a]]) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+    sp.position.set(sx * cdef.wid * 0.36, 0.6, zz * (cdef.len / 2 - 0.02)); sp.scale.setScalar(1.2); sp.userData.front = zz > 0;
+    car.add(sp); glows.push(sp);
+  }
+  car.userData.glows = glows;
   // crumple panels: they show up as the body takes damage
   const dents = [];
   const spots = [[-0.40, 0.62, 0.455, 0.22, 0.30], [0.40, 0.54, 0.45, -0.18, -0.34], [0.02, 0.78, 0.43, 0.06, 0.12]];
@@ -805,6 +814,7 @@ function updateCarVisual(dt) {
     ud.needles[1].rotation.z = (-135 + 270 * (0.12 + 0.88 * gearF)) * Math.PI / 180;
   }
   const braking = inp.brake || (inp.rev && P.vf > 1.2); ud.tail.emissiveIntensity = braking ? 3.2 : (world.P.night > 0.3 ? 1.1 : 0.5); ud.rev.emissiveIntensity = (inp.rev && P.vf < 0.5) ? 2.5 : 0;
+  if (ud.glows) { const night = (world.P && world.P.night) || 0; for (const sp of ud.glows) { const front = sp.userData.front; sp.material.opacity = front ? 0.18 + 0.62 * night : (braking ? 0.85 : 0.22 + 0.5 * night); sp.scale.setScalar(front ? 1.3 + night * 0.9 : (braking ? 1.7 : 1.1)); } }
 }
 
 /* --------------------------------------------------------------- camera */
