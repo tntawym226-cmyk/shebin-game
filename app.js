@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 22:00 v30';
+const BUILD = '2026-12-08 22:35 v31';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -887,7 +887,16 @@ function drawMini() {
       for (let i = 0; i < p.xz.length; i += 2) { const [sx, sy] = tp(p.xz[i], p.xz[i + 1]); i ? c.lineTo(sx, sy) : c.moveTo(sx, sy); }
     } c.stroke();
   }
-  for (const s of world.stations) { const [sx, sy] = tp(s.x, s.z); c.fillStyle = '#3ddc84'; c.beginPath(); c.arc(sx, sy, 4, 0, 7); c.fill(); }
+  const nsM = nearestStation(); const lowM = P.fuel / cdef.tank < 0.3;
+  for (const st of world.stations) {
+    let [sx, sy] = tp(st.x, st.z); const dx0 = sx - cx, dy0 = sy - cy, dd0 = Math.hypot(dx0, dy0), inside = dd0 < R - 11;
+    if (!inside) { if (dd0 < 1e-4) continue; sx = cx + (dx0 / dd0) * (R - 11); sy = cy + (dy0 / dd0) * (R - 11); }
+    c.beginPath(); c.arc(sx, sy, inside ? 6 : 4.4, 0, 7); c.fillStyle = inside ? '#ffd23a' : 'rgba(255,210,58,.5)'; c.fill();
+    c.lineWidth = inside ? 2 : 1.2; c.strokeStyle = '#241a06'; c.stroke();
+    if (inside) { c.fillStyle = '#241a06'; c.fillRect(sx - 1.2, sy - 3.4, 2.4, 4.2); c.fillRect(sx - 3.2, sy - 1.2, 6.4, 1.6); }
+  }
+  if (lowM && nsM.s) { const [ax, ay] = tp(nsM.s.x, nsM.s.z); c.save(); c.setLineDash([5, 5]); c.strokeStyle = 'rgba(255,210,58,.75)'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); const ddx = ax - cx, ddy = ay - cy, dl = Math.hypot(ddx, ddy) || 1, cl = Math.min(dl, R - 11); c.lineTo(cx + ddx / dl * cl, cy + ddy / dl * cl); c.stroke(); c.restore(); }
+  if (waypoint) { let [wx2, wy2] = tp(waypoint.x, waypoint.z); const dxw = wx2 - cx, dyw = wy2 - cy, dw = Math.hypot(dxw, dyw); if (dw > R - 12) { wx2 = cx + (dxw / dw) * (R - 12); wy2 = cy + (dyw / dw) * (R - 12); } c.fillStyle = '#ff5a4a'; c.beginPath(); c.moveTo(wx2, wy2 - 6); c.lineTo(wx2 + 5, wy2 + 4); c.lineTo(wx2 - 5, wy2 + 4); c.closePath(); c.fill(); }
   if (race && !race.done) { const t = race.pts[race.i]; let [sx, sy] = tp(t[0], t[1]); const dx = sx - cx, dy = sy - cy, d = Math.hypot(dx, dy); if (d > R - 12) { sx = cx + (dx / d) * (R - 12); sy = cy + (dy / d) * (R - 12); } c.fillStyle = '#ffc83a'; c.beginPath(); c.arc(sx, sy, 6, 0, 7); c.fill(); }
   for (const t of traffic) { if (!t.p) continue; const [sx, sy] = tp(t.m.position.x, t.m.position.z); c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(sx - 1.5, sy - 1.5, 3, 3); }
   c.restore(); c.fillStyle = '#ffe08a'; c.beginPath(); c.moveTo(cx, cy - 9); c.lineTo(cx + 6, cy + 7); c.lineTo(cx, cy + 3); c.lineTo(cx - 6, cy + 7); c.closePath(); c.fill();
@@ -980,6 +989,125 @@ function qCullChunks(camPos) {
     m.visible = dx * dx + dz * dz < r2;
   }
 }
+/* --------------------------------------------------- city map + districts */
+const mapWrapEl = document.getElementById('mapWrap'), mapCv = document.getElementById('mapCanvas'), mapCtx = mapCv.getContext('2d');
+const wayNavEl = document.getElementById('wayNav'), wayDistEl = document.getElementById('wayDist'), wayArEl = document.querySelector('#wayNav .fn-ar');
+let waypoint = null, mapOpen = false, mapZoom = 0.62, districts = null;
+const DIST_FALLBACK = ['وسط البلد', 'حي الجامعة', 'حي المساكن', 'حي السوق', 'حي المحطة', 'حي المستشفى', 'حي الغزل', 'حي الزراعة'];
+function buildDistricts() {
+  if (!world || !world.polys) return;
+  const C = 2400, N = 4, cells = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) cells.push({ x0: -C + i * 2 * C / N, x1: -C + (i + 1) * 2 * C / N, z0: -C + j * 2 * C / N, z1: -C + (j + 1) * 2 * C / N, m: new Map() });
+  for (const p of world.polys) {
+    if (p.nm == null || p.cls > 1 || !p.bb) continue;
+    const mx = (p.bb[0] + p.bb[2]) / 2, mz = (p.bb[1] + p.bb[3]) / 2;
+    for (const c of cells) if (mx >= c.x0 && mx < c.x1 && mz >= c.z0 && mz < c.z1) { const nm = world.names[p.nm]; if (nm) c.m.set(nm, (c.m.get(nm) || 0) + 1); break; }
+  }
+  cells.forEach((c, k) => { let best = null, bn = 0; for (const [nm, v] of c.m) if (v > bn) { bn = v; best = nm; } c.name = best ? best.replace(/^(شارع|طريق|حارة)\s+/, '') : DIST_FALLBACK[k % DIST_FALLBACK.length]; });
+  districts = cells;
+}
+function districtAt(x, z) {
+  if (!districts) buildDistricts();
+  if (districts) for (const c of districts) if (x >= c.x0 && x < c.x1 && z >= c.z0 && z < c.z1) return 'حي ' + c.name;
+  return 'شبين الكوم';
+}
+function mapGeom() {
+  const W = mapWrapEl.clientWidth || 390, H = mapWrapEl.clientHeight || 700;
+  return { W, H, sc: mapZoom, cx: W / 2, cy: H / 2, tp: (x, z) => [W / 2 + (x - P.x) * mapZoom, H / 2 + (z - P.z) * mapZoom] };
+}
+function drawMap() {
+  if (!world) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const g = mapGeom(), W = g.W, H = g.H, c = mapCtx;
+  if (mapCv.width !== Math.round(W * dpr) || mapCv.height !== Math.round(H * dpr)) { mapCv.width = Math.round(W * dpr); mapCv.height = Math.round(H * dpr); }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.fillStyle = '#0b0f16'; c.fillRect(0, 0, W, H);
+  const tp = g.tp, pad = 60, x0 = P.x - (W / 2 + pad) / g.sc, x1 = P.x + (W / 2 + pad) / g.sc, z0 = P.z - (H / 2 + pad) / g.sc, z1 = P.z + (H / 2 + pad) / g.sc;
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const pass of [3, 2, 1, 0]) {
+    c.strokeStyle = ['#8a6f3a', '#4a5461', '#39424e', '#2c343f'][pass];
+    c.lineWidth = [7, 4.6, 3, 2][pass];
+    c.beginPath();
+    for (const p of world.polys) {
+      if (p.cls !== pass || !p.bb) continue; const b = p.bb;
+      if (b[0] > x1 || b[2] < x0 || b[1] > z1 || b[3] < z0) continue;
+      for (let i = 0; i < p.xz.length; i += 2) { const q = tp(p.xz[i], p.xz[i + 1]); i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }
+    }
+    c.stroke();
+  }
+  // street names on the bigger roads
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  let labels = 0;
+  for (const p of world.polys) {
+    if (labels > 16 || p.cls > 1 || p.nm == null || !p.bb) continue;
+    const nm = world.names[p.nm]; if (!nm) continue;
+    const b = p.bb; if (b[0] > x1 || b[2] < x0 || b[1] > z1 || b[3] < z0) continue;
+    const a = tp(p.xz[0], p.xz[1]), z = tp(p.xz[p.xz.length - 2], p.xz[p.xz.length - 1]);
+    const len = Math.hypot(z[0] - a[0], z[1] - a[1]); if (len < 62) continue;
+    let ang = Math.atan2(z[1] - a[1], z[0] - a[0]); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+    const mx = (a[0] + z[0]) / 2, my = (a[1] + z[1]) / 2;
+    if (mx < 30 || mx > W - 30 || my < 30 || my > H - 30) continue;
+    c.save(); c.translate(mx, my); c.rotate(ang); c.font = '700 9.5px system-ui,sans-serif';
+    c.lineWidth = 3.2; c.strokeStyle = 'rgba(6,9,14,.92)'; c.strokeText(nm, 0, 0);
+    c.fillStyle = '#e6dcc4'; c.fillText(nm, 0, 0); c.restore(); labels++;
+  }
+  // landmarks near the view
+  c.font = '600 9px system-ui,sans-serif';
+  let lms = 0;
+  for (const l of world.landmarks) {
+    if (lms > 12) break; const q = tp(l.x, l.z);
+    if (q[0] < 12 || q[0] > W - 12 || q[1] < 12 || q[1] > H - 12) continue;
+    if (Math.hypot(l.x - P.x, l.z - P.z) > (W / g.sc) * 0.7) continue;
+    c.fillStyle = 'rgba(150,200,255,.9)'; c.beginPath(); c.arc(q[0], q[1], 2.6, 0, 7); c.fill();
+    c.lineWidth = 3; c.strokeStyle = 'rgba(6,9,14,.9)'; c.strokeText(l.n, q[0], q[1] - 8);
+    c.fillStyle = '#bcd6f5'; c.fillText(l.n, q[0], q[1] - 8); lms++;
+  }
+  // stations: where you refuel, service and shop
+  for (const st of world.stations) {
+    const q = tp(st.x, st.z); if (q[0] < -20 || q[0] > W + 20 || q[1] < -20 || q[1] > H + 20) continue;
+    c.beginPath(); c.arc(q[0], q[1], 8, 0, 7); c.fillStyle = '#ffd23a'; c.fill();
+    c.lineWidth = 2; c.strokeStyle = '#241a06'; c.stroke();
+    c.fillStyle = '#241a06'; c.fillRect(q[0] - 1.6, q[1] - 4.4, 3.2, 5.4); c.fillRect(q[0] - 4.2, q[1] - 1.6, 8.4, 2.2);
+  }
+  // waypoint
+  if (waypoint) {
+    const q = tp(waypoint.x, waypoint.z);
+    c.beginPath(); c.arc(q[0], q[1], 7, 0, 7); c.fillStyle = '#ff5a4a'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+    c.beginPath(); c.moveTo(q[0], q[1] - 7); c.lineTo(q[0], q[1] - 20); c.lineWidth = 2.4; c.strokeStyle = '#ff5a4a'; c.stroke();
+  }
+  // the car
+  c.save(); c.translate(g.cx, g.cy); c.rotate(Math.PI - P.h);
+  c.beginPath(); c.moveTo(0, -9); c.lineTo(6.5, 7); c.lineTo(0, 3.5); c.lineTo(-6.5, 7); c.closePath();
+  c.fillStyle = '#ffffff'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = '#0a0e15'; c.stroke(); c.restore();
+  const dEl = document.getElementById('mapDistrict'); if (dEl) dEl.textContent = districtAt(P.x, P.z);
+}
+function updateWayNav() {
+  if (!waypoint && save && save.wp) waypoint = save.wp;
+  const on = !!(waypoint && state === 'drive');
+  wayNavEl.classList.toggle('hidden', !on);
+  if (!on) return;
+  const dx = waypoint.x - P.x, dz = waypoint.z - P.z, d = Math.hypot(dx, dz);
+  wayArEl.style.transform = 'rotate(' + ((Math.atan2(dx, dz) - P.h) * 180 / Math.PI).toFixed(0) + 'deg)';
+  wayDistEl.textContent = d < 12 ? 'وصلت' : Math.max(10, Math.round(d / 10) * 10) + ' م';
+}
+function openMap() {
+  if (state !== 'drive') return;
+  state = 'map'; mapOpen = true; document.body.classList.add('map-open'); mapWrapEl.classList.remove('hidden'); drawMap();
+}
+function closeMap() { if (!mapOpen) return; mapOpen = false; document.body.classList.remove('map-open'); mapWrapEl.classList.add('hidden'); state = 'drive'; updateWayNav(); }
+document.getElementById('mapBtn').onclick = openMap;
+document.getElementById('mapClose').onclick = closeMap;
+document.getElementById('mapClear').onclick = () => { waypoint = null; if (save) { delete save.wp; persist(); } drawMap(); updateWayNav(); toast('اتشالت العلامة', 1500); };
+document.getElementById('mapZoom').onclick = (ev) => { mapZoom = mapZoom > 0.3 ? 0.16 : 0.62; ev.currentTarget.textContent = mapZoom > 0.3 ? 'تكبير' : 'بعيد'; drawMap(); };
+mapCv.onclick = (ev) => {
+  const r = mapCv.getBoundingClientRect(); const g = mapGeom();
+  const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+  waypoint = { x: P.x + (sx - g.W / 2) / g.sc, z: P.z + (sy - g.H / 2) / g.sc };
+  if (save) { save.wp = waypoint; persist(); }
+  drawMap(); toast('اتحددت علامة · ' + Math.round(Math.hypot(waypoint.x - P.x, waypoint.z - P.z)) + ' م', 2200);
+};
+wayNavEl.onclick = openMap;
+
 function frame(now) {
   requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; timeNow = now / 1000;
   frames++; fpsT += dt; if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
@@ -999,12 +1127,40 @@ function frame(now) {
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
-  nearT -= dt; if (nearT <= 0) { nearT = 0.25; const nearStation = world && world.stations && world.stations.some((st) => Math.hypot(P.x - st.x, P.z - st.z) < 13); shopNearBtn.classList.toggle('hidden', !nearStation || state !== 'drive'); }
+  nearT -= dt; if (nearT <= 0) { nearT = 0.25; const nearStation = world && world.stations && world.stations.some((st) => Math.hypot(P.x - st.x, P.z - st.z) < 13); shopNearBtn.classList.toggle('hidden', !nearStation || state !== 'drive'); updateFuelGuide(); updateWayNav(); }
   hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHud(0.2); updateAudio(); } miniT -= dt; if (miniT <= 0) { miniT = 0.07; drawMini(); } gaugeT -= dt; if (gaugeT <= 0) { gaugeT = 0.05; drawGauge(); if (camMode === 'cockpit') drawCockpit(); }
   saveT += dt; if (saveT > 6) { saveT = 0; persist(); }
   renderer.render(scene, camera);
 }
 let nearT = 0;
+const fuelNavEl = document.getElementById('fuelNav'), fnDistEl = document.getElementById('fnDist'), fnArEl = document.querySelector('#fuelNav .fn-ar'), towBtnEl = document.getElementById('towBtn');
+let fuelWarnLvl = 0, towArmed = false, towAt = 0;
+function nearestStation() { let best = null, bd = 1e9; if (world && world.stations) for (const st of world.stations) { const d = Math.hypot(P.x - st.x, P.z - st.z); if (d < bd) { bd = d; best = st; } } return { s: best, d: bd }; }
+function updateFuelGuide() {
+  const ns = nearestStation(); const fr = P.fuel / cdef.tank; const low = fr < 0.3;
+  fuelNavEl.classList.toggle('hidden', !(low && ns.s && state === 'drive'));
+  if (low && ns.s) {
+    const rel = Math.atan2(ns.s.x - P.x, ns.s.z - P.z) - P.h;
+    fnArEl.style.transform = 'rotate(' + (rel * 180 / Math.PI).toFixed(0) + 'deg)';
+    fnDistEl.textContent = Math.max(10, Math.round(ns.d / 10) * 10) + ' م';
+    fuelNavEl.classList.toggle('bad', fr < 0.12);
+  }
+  const lvl = fr < 0.12 ? 2 : (fr < 0.3 ? 1 : 0);
+  if (lvl > fuelWarnLvl) { fuelWarnLvl = lvl; toast((lvl === 2 ? 'البنزين على الآخر · أقرب محطة ' : 'البنزين بقل · أقرب محطة ') + Math.round(ns.d) + ' م', 2600); try { blip(lvl === 2 ? 430 : 560, 0.2, 'square', 0.35); } catch (e) {} }
+  else if (fr > 0.6) fuelWarnLvl = 0;
+  const stranded = P.fuel <= 0.4 && Math.hypot(P.vx, P.vz) < 0.6;
+  if (stranded && !towArmed) { towArmed = true; towAt = performance.now(); } else if (!stranded) towArmed = false;
+  towBtnEl.classList.toggle('hidden', !(towArmed && performance.now() - towAt > 1200 && state === 'drive'));
+}
+function towFuel() {
+  const ns = nearestStation(); if (!ns.s) return;
+  P.fuel = Math.max(P.fuel, Math.min(cdef.tank, 8)); P.vx = P.vz = 0;
+  towArmed = false; towBtnEl.classList.add('hidden');
+  try { blip(620, 0.2, 'triangle', 0.4); } catch (e) {}
+  toast('الونش جابلك ٨ لتر · المحطة على ' + Math.round(ns.d) + ' م', 3000);
+  persist(); try { updateHud(0.2); } catch (e) {} try { drawMini(); } catch (e) {}
+}
+towBtnEl.onclick = towFuel;
 let hornState = false;
 function hornTick(on) { if (on !== hornState) { hornState = on; hornOn(on); } return on; }
 
@@ -1052,6 +1208,27 @@ shopStyle.textContent = `
 #shop .mk .nm b{font-size:14.5px;font-weight:700}
 #shop .mk .nm i{font-size:11.5px;font-style:normal;color:#9fb0c0}
 #shop .mk .pr{font-size:13px;font-weight:700;color:#8ce39a;white-space:nowrap}
+#hud .fuel-nav{position:absolute;top:calc(160px + var(--safe-t));inset-inline-start:calc(10px + var(--safe-l));display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:rgba(10,13,20,.72);border:1px solid rgba(255,210,58,.55);font-size:11px;color:#ffe08a;white-space:nowrap}
+#hud .fuel-nav.hidden{display:none}
+#hud .fuel-nav .fn-ar{display:inline-block;font-size:12px;line-height:1;color:#ffd23a;transition:transform .2s linear}
+#hud .fuel-nav b{font-size:12px;color:#fff}
+#hud .fuel-nav em{font-style:normal;color:#a9adb8}
+#hud .fuel-nav.bad{border-color:#ff5a4a;background:rgba(48,10,8,.8)}
+#hud .fuel-nav.bad .fn-ar,#hud .fuel-nav.bad b{color:#ff7a6a}
+#hud .tow{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(318px + var(--safe-b));padding:11px 18px;border-radius:14px;border:1px solid rgba(255,210,58,.7);background:rgba(18,22,30,.92);color:#ffe08a;font:800 14px system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+#hud .tow.hidden{display:none}
+@media (max-height:520px){#hud .tow{bottom:calc(120px + var(--safe-b))}#hud .fuel-nav{top:calc(152px + var(--safe-t))}}
+#hud .map-wrap{position:fixed;inset:0;z-index:34;background:#0a0e15;display:flex;flex-direction:column;padding:calc(8px + var(--safe-t)) 10px calc(8px + var(--safe-b))}
+#hud .map-wrap.hidden{display:none}
+#hud .map-top{display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:6px}
+#hud .map-top b{font-size:14px;color:#ffd479}
+#hud .map-btns{display:flex;gap:6px}
+#hud .map-btns button{font:700 11px system-ui,sans-serif;padding:6px 9px;border-radius:9px;border:1px solid #33414f;background:#1a232e;color:#e9eef5}
+#mapCanvas{flex:1 1 0;min-height:0;width:100%;border-radius:14px;border:1px solid #26333f;background:#0b0f16;display:block;touch-action:manipulation}
+#hud .map-hint{font-size:11px;color:#9fb0c0;text-align:center;margin-top:6px}
+#hud .map-legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:#cfd6e0;margin-top:4px}
+body.map-open #touch{display:none!important}
+body.map-open #gauge,body.map-open #mini,body.map-open .fuel-nav,body.map-open .hp,body.map-open .tow{opacity:0;pointer-events:none}
 #shop .part-fx{font-size:12px;color:#7fe0a1;margin-top:4px;min-height:16px}
 #shop .buy{margin-top:10px;width:100%;padding:11px;border-radius:12px;border:0;font:inherit;font-size:14.5px;font-weight:700;
   background:linear-gradient(180deg,#ffd479,#f0a52c);color:#20180a}
@@ -1173,5 +1350,5 @@ if (garageEl) {
   garageEl.appendChild(gs);
 }
 
-window.__game = { P, opt, save, build: BUILD, get parts() { return save.parts; }, get partLvl() { return partLvl; }, openShop, closeShop, buyPartById(id) { const p = SHOP_PARTS.find((x) => x.id === id); return buyPart(p); }, defWithParts, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
+window.__game = { P, opt, save, updateFuelGuide, nearestStation, openMap, closeMap, drawMap, get waypoint() { return waypoint; }, setWaypoint(x, z) { waypoint = { x, z }; if (save) { save.wp = waypoint; persist(); } }, districtAt, get districts() { return districts; }, build: BUILD, get parts() { return save.parts; }, get partLvl() { return partLvl; }, openShop, closeShop, buyPartById(id) { const p = SHOP_PARTS.find((x) => x.id === id); return buyPart(p); }, defWithParts, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
 boot();

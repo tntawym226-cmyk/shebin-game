@@ -939,6 +939,13 @@ export class World {
       const under = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.1, 8.4), lightMat); under.position.y = 4.92; g.add(under);
       for (const [px, pz] of [[-6, -3.5], [6, -3.5], [-6, 3.5], [6, 3.5]]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 5, 8), whiteMat); c.position.set(px, 2.5, pz); c.castShadow = true; g.add(c); }
       for (const px of [-3, 3]) { const pump = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.5), canopyMat); pump.position.set(px, 0.75, 0); pump.castShadow = true; g.add(pump); const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.35, 0.45), whiteMat); top.position.set(px, 1.45, 0); g.add(top); }
+      // tall pylon sign so the station is findable from a block away
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 9.4, 10), whiteMat); pole.position.set(6.4, 4.7, -5.6); pole.castShadow = true; g.add(pole);
+      const signMat = new THREE.MeshStandardMaterial({ color: 0xe33b2e, emissive: 0x7e1a12, emissiveIntensity: 0.6, roughness: 0.45 });
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.3, 2.8, 3.6), signMat); board.position.set(6.4, 9.9, -5.6); g.add(board);
+      const glyph = new THREE.Mesh(new THREE.BoxGeometry(0.36, 1.5, 0.9), whiteMat); glyph.position.set(6.4, 9.9, -5.6); g.add(glyph);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 8.6), new THREE.MeshStandardMaterial({ color: 0x2f9e57, emissive: 0x1d6b3a, emissiveIntensity: 0.35 }));
+      strip.position.y = 0.12; g.add(strip);
       this.scene.add(g); this.stations.push({ x: sx, z: sz });
     };
     for (const [x, z, p] of chosen) {
@@ -1071,7 +1078,7 @@ export class World {
   // phase: 'day' | 'evening' | 'night'
   setTime(phase) {
     const P = {
-      day: { top: 0x3574c8, hor: 0xdde0d8, fog: 0xd6cfbd, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0, dust: 0xd9cbac, haze: 0.40 },
+      day: { top: 0x3574c8, hor: 0xdde0d8, fog: 0xd2d8d6, sun: [0.45, 0.8, 0.35], sunCol: 0xfff3d6, sunI: 2.6, hemi: 0.85, hemiSky: 0xbfd8ff, hemiGr: 0x8a7a5a, exp: 1.0, night: 0, stars: 0, dust: 0xd9cbac, haze: 0.40 },
       evening: { top: 0x3a4f8f, hor: 0xffa560, fog: 0xe0a070, sun: [0.85, 0.22, 0.3], sunCol: 0xffa050, sunI: 2.2, hemi: 0.55, hemiSky: 0xffc9a0, hemiGr: 0x5a4a45, exp: 0.95, night: 0.35, stars: 0.0, dust: 0xe0a878, haze: 0.44 },
       night: { top: 0x040a1e, hor: 0x121c34, fog: 0x0b1226, sun: [-0.3, 0.55, -0.4], sunCol: 0x8fa8ff, sunI: 0.35, hemi: 0.22, hemiSky: 0x45609a, hemiGr: 0x12121c, exp: 0.9, night: 1, stars: 1, dust: 0x1b2438, haze: 0.22 },
     }[phase];

@@ -1224,7 +1224,7 @@ shopStyle.textContent = `
 #hud .map-top b{font-size:14px;color:#ffd479}
 #hud .map-btns{display:flex;gap:6px}
 #hud .map-btns button{font:700 11px system-ui,sans-serif;padding:6px 9px;border-radius:9px;border:1px solid #33414f;background:#1a232e;color:#e9eef5}
-#mapCanvas{flex:1;width:100%;border-radius:14px;border:1px solid #26333f;background:#0b0f16;display:block;touch-action:manipulation}
+#mapCanvas{flex:1 1 0;min-height:0;width:100%;border-radius:14px;border:1px solid #26333f;background:#0b0f16;display:block;touch-action:manipulation}
 #hud .map-hint{font-size:11px;color:#9fb0c0;text-align:center;margin-top:6px}
 #hud .map-legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:#cfd6e0;margin-top:4px}
 body.map-open #touch{display:none!important}
