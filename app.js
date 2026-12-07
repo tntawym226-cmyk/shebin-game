@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 23:55 v36';
+const BUILD = '2026-12-09 00:50 v37';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -389,6 +389,7 @@ async function startGame() {
   world.setWet(opt.weather === 'rain'); rain.visible = opt.weather === 'rain'; if (rain.visible) scene.fog.color.lerp(new THREE.Color(0x707a86), 0.55);
   resetCar(false); P.fuel = cdef.tank; P.nitro = 1; P.odoAcc = 0; P.hp = 100; P.dead = false; P.driftT = 0; lastTok = save.tokens; updateDmgVisual(); camMode = opt.cam; applyCamMode();
   clearRace(); if (opt.mode === 'race') setupRace(); buildTraffic();
+  if (!roadGraph) { try { loadingStep('بنحسب شوارع المدينة والوصلات...', 96); buildRoadGraph(); } catch (e) { roadGraph = null; } }
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
@@ -1128,34 +1129,89 @@ function updateWayNav() {
 }
 let roadGraph = null, routePath = null, routeAt = 0, routeFrom = null;
 function buildRoadGraph() {
-  const nodes = new Map();
-  const kOf = (x, z) => Math.round(x / 2.5) * 100003 + Math.round(z / 2.5);
+  const t0 = performance.now();
+  const nodes = new Map(), segs = [], ends = [];
+  const kOf = (x, z) => Math.round(x / 2) * 100003 + Math.round(z / 2);
   const node = (x, z) => { const k = kOf(x, z); let n = nodes.get(k); if (!n) { n = { x, z, adj: [] }; nodes.set(k, n); } return n; };
+  const link = (a, b, w) => { if (!a || !b || a === b || !(w > 0.2)) return; a.adj.push([b, w]); b.adj.push([a, w]); };
   for (const p of world.polys) {
-    if (p.det !== 0 || p.cls > 2) continue;
-    const a = p.xz; let prev = null;
+    const a = p.xz, mult = [1, 1, 1.12, 1.4][p.cls] || 1.4;
+    let prev = null;
     for (let i = 0; i < a.length; i += 2) {
       const n = node(a[i], a[i + 1]);
-      if (prev && prev !== n) { const w = Math.hypot(n.x - prev.x, n.z - prev.z); if (w > 0.5 && w < 220) { prev.adj.push([n, w]); n.adj.push([prev, w]); } }
+      if (prev && prev !== n) { const w = Math.hypot(n.x - prev.x, n.z - prev.z) * mult; if (w < 400) { link(prev, n, w); segs.push({ a: prev, b: n, poly: p.i, id: segs.length }); } }
       prev = n;
     }
+    if (a.length >= 4) { ends.push([a[0], a[1], p.i]); ends.push([a[a.length - 2], a[a.length - 1], p.i]); }
   }
-  // stitch: join nodes that sit within 6 m of each other (road ends, junctions drawn as separate ways)
-  const list = [...nodes.values()], CS = 12, cells = new Map();
-  for (const n of list) { const k = Math.round(n.x / CS) * 100003 + Math.round(n.z / CS); let a = cells.get(k); if (!a) { a = []; cells.set(k, a); } a.push(n); }
-  for (const n of list) {
-    const gx = Math.round(n.x / CS), gz = Math.round(n.z / CS); let added = 0;
-    for (let i = -1; i <= 1 && added < 4; i++) for (let j = -1; j <= 1 && added < 4; j++) {
-      const a = cells.get((gx + i) * 100003 + (gz + j)); if (!a) continue;
-      for (const m of a) {
-        if (m === n || added >= 4) continue;
-        const w = Math.hypot(m.x - n.x, m.z - n.z); if (w < 0.5 || w > 6) continue;
-        if (n.adj.some((e) => e[0] === m)) continue;
-        n.adj.push([m, w * 1.2]); m.adj.push([n, w * 1.2]); added++;
+  // bucket every segment into the grid cells its bounding box touches
+  const CS = 60, grid = new Map();
+  const cellK = (i, j) => i * 100003 + j;
+  for (const sg of segs) {
+    const i0 = Math.round(Math.min(sg.a.x, sg.b.x) / CS), i1 = Math.round(Math.max(sg.a.x, sg.b.x) / CS);
+    const j0 = Math.round(Math.min(sg.a.z, sg.b.z) / CS), j1 = Math.round(Math.max(sg.a.z, sg.b.z) / CS);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = cellK(i, j); let l = grid.get(k); if (!l) { l = []; grid.set(k, l); } l.push(sg); }
+  }
+  // real junctions: where two roads of different polylines actually cross, put a node on both
+  const segX = (A, B) => {
+    const x1 = A.a.x, z1 = A.a.z, x2 = A.b.x, z2 = A.b.z, x3 = B.a.x, z3 = B.a.z, x4 = B.b.x, z4 = B.b.z;
+    const d = (x2 - x1) * (z4 - z3) - (z2 - z1) * (x4 - x3);
+    if (Math.abs(d) < 1e-6) return null;
+    const t = ((x3 - x1) * (z4 - z3) - (z3 - z1) * (x4 - x3)) / d;
+    const u = ((x3 - x1) * (z2 - z1) - (z3 - z1) * (x2 - x1)) / d;
+    if (t < -0.001 || t > 1.001 || u < -0.001 || u > 1.001) return null;
+    return { x: x1 + (x2 - x1) * t, z: z1 + (z2 - z1) * t };
+  };
+  const done = new Set();
+  for (const list of grid.values()) {
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const A = list[i], B = list[j]; if (A.poly === B.poly) continue;
+      const pk = A.id < B.id ? A.id * 100003 + B.id : B.id * 100003 + A.id;
+      if (done.has(pk)) continue; done.add(pk);
+      const ix = segX(A, B); if (!ix) continue;
+      const m = node(ix.x, ix.z);
+      link(m, A.a, Math.hypot(A.a.x - m.x, A.a.z - m.z)); link(m, A.b, Math.hypot(A.b.x - m.x, A.b.z - m.z));
+      link(m, B.a, Math.hypot(B.a.x - m.x, B.a.z - m.z)); link(m, B.b, Math.hypot(B.b.x - m.x, B.b.z - m.z));
+    }
+  }
+  // T junctions: a road that ends just short of another road's centreline joins it
+  for (const e of ends) {
+    const en = node(e[0], e[1]); const gx = Math.round(e[0] / CS), gz = Math.round(e[1] / CS);
+    let best = null, bd = 15;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = grid.get(cellK(gx + i, gz + j)); if (!l) continue;
+      for (const sg of l) {
+        if (sg.poly === e[2]) continue;
+        const ax = sg.a.x, az = sg.a.z, bx = sg.b.x, bz = sg.b.z;
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        let t = ((e[0] - ax) * dx + (e[1] - az) * dz) / L2; t = Math.max(0, Math.min(1, t));
+        const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - e[0], pz - e[1]);
+        if (d > 0.5 && d < bd) { bd = d; best = { sg, px, pz }; }
+      }
+    }
+    if (best) {
+      const m = node(best.px, best.pz);
+      link(en, m, bd + 0.4);
+      link(m, best.sg.a, Math.hypot(best.sg.a.x - m.x, best.sg.a.z - m.z));
+      link(m, best.sg.b, Math.hypot(best.sg.b.x - m.x, best.sg.b.z - m.z));
+    }
+  }
+  // roads that stop just short of each other still join
+  const eGrid = new Map();
+  for (const e of ends) { const k = cellK(Math.round(e[0] / CS), Math.round(e[1] / CS)); let l = eGrid.get(k); if (!l) { l = []; eGrid.set(k, l); } l.push(e); }
+  for (const e of ends) {
+    const en = node(e[0], e[1]); const gx = Math.round(e[0] / CS), gz = Math.round(e[1] / CS);
+    let made = 0;
+    for (let i = -1; i <= 1 && made < 2; i++) for (let j = -1; j <= 1 && made < 2; j++) {
+      const l = eGrid.get(cellK(gx + i, gz + j)); if (!l) continue;
+      for (const o of l) {
+        if (made >= 2) break; if (o[2] === e[2]) continue;
+        const d = Math.hypot(o[0] - e[0], o[1] - e[1]);
+        if (d > 0.5 && d < 14) { link(en, node(o[0], o[1]), d * 1.1); made++; }
       }
     }
   }
-  roadGraph = { list };
+  roadGraph = { list: [...nodes.values()], ms: Math.round(performance.now() - t0) };
   return roadGraph;
 }
 function nearestNode(x, z) { if (!roadGraph) buildRoadGraph(); let b = null, bd = 1e18; for (const n of roadGraph.list) { const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z); if (d < bd) { bd = d; b = n; } } return b; }
@@ -1166,9 +1222,9 @@ function findRoute(sx, sz, tx, tz) {
   const push = (f, n) => { heap.push([f, n]); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; const tmp = heap[p]; heap[p] = heap[i]; heap[i] = tmp; i = p; } };
   const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; const tmp = heap[m]; heap[m] = heap[i]; heap[i] = tmp; i = m; } } return top; };
   gs.set(A, 0); push(h(A), A);
-  let pops = 0, found = false;
-  while (heap.length && pops++ < 80000) {
-    const n = pop()[1]; if (n === B) { found = true; break; }
+  let pops = 0, found = false; const closed = new Set();
+  while (heap.length && pops++ < 200000) {
+    const n = pop()[1]; if (closed.has(n)) continue; closed.add(n); if (n === B) { found = true; break; }
     const gn = gs.get(n) || 0;
     for (const e of n.adj) { const m = e[0], ng = gn + e[1]; if (ng < (gs.get(m) === undefined ? 1e18 : gs.get(m))) { gs.set(m, ng); came.set(m, n); push(ng + h(m), m); } }
   }
@@ -1183,7 +1239,13 @@ function refreshRoute() {
   if (!waypoint || !world) { routePath = null; return; }
   if (routePath && routeFrom && Math.hypot(P.x - routeFrom.x, P.z - routeFrom.z) < 70) return;
   routeFrom = { x: P.x, z: P.z };
-  try { routePath = findRoute(P.x, P.z, waypoint.x, waypoint.z); } catch (e) { routePath = null; }
+  try {
+    const r = findRoute(P.x, P.z, waypoint.x, waypoint.z);
+    let L = 0;
+    if (r) for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z);
+    const straight = Math.hypot(waypoint.x - P.x, waypoint.z - P.z);
+    routePath = (r && L < Math.max(straight * 1.6, straight + 120)) ? r : null;
+  } catch (e) { routePath = null; }
   routeAt = performance.now();
 }
 function openMap() {
