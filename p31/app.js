@@ -1092,9 +1092,9 @@ function updateWayNav() {
 }
 function openMap() {
   if (state !== 'drive') return;
-  state = 'map'; mapOpen = true; mapWrapEl.classList.remove('hidden'); drawMap();
+  state = 'map'; mapOpen = true; document.body.classList.add('map-open'); mapWrapEl.classList.remove('hidden'); drawMap();
 }
-function closeMap() { if (!mapOpen) return; mapOpen = false; mapWrapEl.classList.add('hidden'); state = 'drive'; updateWayNav(); }
+function closeMap() { if (!mapOpen) return; mapOpen = false; document.body.classList.remove('map-open'); mapWrapEl.classList.add('hidden'); state = 'drive'; updateWayNav(); }
 document.getElementById('mapBtn').onclick = openMap;
 document.getElementById('mapClose').onclick = closeMap;
 document.getElementById('mapClear').onclick = () => { waypoint = null; if (save) { delete save.wp; persist(); } drawMap(); updateWayNav(); toast('اتشالت العلامة', 1500); };
@@ -1227,6 +1227,8 @@ shopStyle.textContent = `
 #mapCanvas{flex:1;width:100%;border-radius:14px;border:1px solid #26333f;background:#0b0f16;display:block;touch-action:manipulation}
 #hud .map-hint{font-size:11px;color:#9fb0c0;text-align:center;margin-top:6px}
 #hud .map-legend{display:flex;gap:12px;justify-content:center;font-size:11px;color:#cfd6e0;margin-top:4px}
+body.map-open #touch{display:none!important}
+body.map-open #gauge,body.map-open #mini,body.map-open .fuel-nav,body.map-open .hp,body.map-open .tow{opacity:0;pointer-events:none}
 #shop .part-fx{font-size:12px;color:#7fe0a1;margin-top:4px;min-height:16px}
 #shop .buy{margin-top:10px;width:100%;padding:11px;border-radius:12px;border:0;font:inherit;font-size:14.5px;font-weight:700;
   background:linear-gradient(180deg,#ffd479,#f0a52c);color:#20180a}
