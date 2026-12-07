@@ -6,8 +6,8 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-07 01:14 v24';
-const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.6 : 2), shadow: isTouch ? 1024 : 2048, aa: !isTouch };
+const BUILD = '2026-12-08 20:32 v25';
+const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
 const SAVE_KEY = 'shebin_save_v2';
@@ -40,7 +40,7 @@ renderer.setPixelRatio(Q.dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
 
 function envFrom(draw) {
@@ -895,7 +895,7 @@ function updateAudio() {
 }
 
 /* ------------------------------------------------------------ main loop */
-let last = performance.now(), hudT = 0, miniT = 0, saveT = 0, frames = 0, fps = 0, fpsT = 0, autoQ = 0;
+let gaugeT = 0, last = performance.now(), hudT = 0, miniT = 0, saveT = 0, frames = 0, fps = 0, fpsT = 0, autoQ = 0;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); showCam.aspect = w / h;
   const land = w > h; showViewX = land ? w * 0.2 : 0; showViewY = land ? 0 : h * 0.17;
@@ -907,15 +907,27 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 // Frame rate is measured against the wall clock. The dt cap stays at 0.05 s so a
 // slow device gets fewer, larger steps only down to 20 fps - never a step big
 // enough to push the car through geometry. Quality is what moves instead.
-const Q_PR = [1.0, 0.85, 0.72, 0.6], Q_PEDS = [9999, 130, 80, 45], Q_RING = [1e9, 1e9, 1300, 850];
+// the crowd is one instanced draw call with no shadow pass, so it is never cut: an
+// empty pavement is exactly what made the town feel dead on a weak phone
+const Q_PR = [1.0, 0.85, 0.72, 0.6], Q_PEDS = [9999, 9999, 9999, 9999], Q_RING = [1e9, 1e9, 1300, 850];
 let qLevel = 0, qFps = 0, qFrames = 0, qT = 0, qLast = performance.now(), qLow = 0, qHigh = 0, qRing = 1e9;
 function qApply() {
+  // shadows cost a whole extra pass every frame, so they go first when the device struggles
+  const wantShadows = qLevel < 2;
+  if (renderer.shadowMap.enabled !== wantShadows) {
+    renderer.shadowMap.enabled = wantShadows;
+    if (world && world.sun) world.sun.castShadow = wantShadows;
+    if (scene) scene.traverse((o) => { if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) m.needsUpdate = true; } });
+  }
   const base = (Q && Q.dpr) || 1;
   renderer.setPixelRatio(Math.max(0.6, Math.min(base, base * Q_PR[qLevel])));
   qRing = Q_RING[qLevel];
   if (qRing > 1e8 && world && world.chunkMeshes) for (const m of world.chunkMeshes) m.visible = true;
-  const pm = world && world.peopleMesh;
-  if (pm) { if (pm.userData.n0 === undefined) pm.userData.n0 = pm.count; pm.count = Math.min(pm.userData.n0, Q_PEDS[qLevel]); }
+  for (const pm of [world && world.peopleMesh, world && world.headMesh]) {
+    if (!pm) continue;
+    if (pm.userData.n0 === undefined) pm.userData.n0 = pm.count;
+    pm.count = Math.min(pm.userData.n0, Q_PEDS[qLevel]);
+  }
   resize();
 }
 function governor() {
@@ -954,7 +966,7 @@ function frame(now) {
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
-  hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHud(0.2); updateAudio(); } miniT -= dt; if (miniT <= 0) { miniT = 0.07; drawMini(); } drawGauge(); if (camMode === 'cockpit') drawCockpit();
+  hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHud(0.2); updateAudio(); } miniT -= dt; if (miniT <= 0) { miniT = 0.07; drawMini(); } gaugeT -= dt; if (gaugeT <= 0) { gaugeT = 0.05; drawGauge(); if (camMode === 'cockpit') drawCockpit(); }
   saveT += dt; if (saveT > 6) { saveT = 0; persist(); }
   renderer.render(scene, camera);
 }
@@ -972,5 +984,5 @@ async function boot() {
   setTimeout(() => ensureWorld().catch((e) => console.error(e)), 400);
   requestAnimationFrame(frame);
 }
-window.__game = { P, opt, save, build: BUILD, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
+window.__game = { P, opt, save, build: BUILD, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
 boot();

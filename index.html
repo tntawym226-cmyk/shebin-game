@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<title>SHEBIN DRIVE — سواقة شبين الكوم</title>
+<title>سواقة شبين الكوم</title>
 <meta name="description" content="لعبة سواقة في شوارع شبين الكوم الحقيقية: عربيات فخمة، إضاءة واقعية، غيار خلفي وطبلون حقيقي." />
 <meta name="theme-color" content="#07090f" />
 <link rel="manifest" href="./manifest.webmanifest" />
@@ -12,72 +12,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="SHEBIN DRIVE" />
+<meta name="apple-mobile-web-app-title" content="شبين" />
 <link rel="stylesheet" href="./app.css" />
 </head>
 <body>
 <canvas id="gl"></canvas>
 <canvas id="cock"></canvas>
 
-<div id="loading"><div class="ld-title">SHEBIN DRIVE</div><div class="ld-bar"><i id="ldfill"></i></div><div class="ld-sub" id="ldtext">بنجهّز المعرض...</div></div>
-<script>
-/* If this browser cannot draw 3D at all (WebGL switched off, an old GPU, a
-   blocked driver), the game cannot start and this loading line would sit there
-   for ever. Say what is wrong and give a way out instead of hanging. The
-   elements the game itself updates (#ldtext, #ldfill) are left in place so the
-   normal loading path still works when WebGL is fine. */
-(function () {
-  var shown = false;
-  function webglOk() {
-    try {
-      var c = document.createElement('canvas');
-      return !!(window.WebGLRenderingContext &&
-                (c.getContext('webgl') || c.getContext('experimental-webgl')));
-    } catch (e) { return false; }
-  }
-  function tell(msg) {
-    var box = document.getElementById('loading');
-    if (!box || box.classList.contains('off')) return;
-    if (!shown) {
-      shown = true;
-      var bar = box.querySelector('.ld-bar');
-      if (bar) bar.style.display = 'none';
-    }
-    var sub = document.getElementById('ldtext');
-    if (sub) {
-      sub.textContent = msg;
-      sub.style.maxWidth = '20em';
-      sub.style.lineHeight = '1.8';
-    }
-    if (!document.getElementById('ldout')) {
-      var a = document.createElement('a');
-      a.id = 'ldout';
-      a.className = 'ghost';
-      a.href = 'https://tntawym226-cmyk.github.io/';
-      a.textContent = 'الموقع';
-      a.style.textDecoration = 'none';
-      a.style.padding = '.6em 1.4em';
-      box.appendChild(a);
-    }
-  }
-  if (!webglOk()) {
-    tell('المتصفح عندك مش بيشغّل الرسومات ثلاثية الأبعاد (WebGL)، فالعربية مش هتظهر. ' +
-         'فعّل «تسريع الرسومات» من إعدادات المتصفح أو جرّب كروم، أو العب من الموقع على النت.');
-    return;
-  }
-  setTimeout(function () {
-    var box = document.getElementById('loading');
-    if (box && !box.classList.contains('off')) {
-      tell('اللعبة واخدة وقت أطول من المعتاد في التحميل. جرّب تحديث الصفحة (F5)، ' +
-           'أو العب من الموقع على النت.');
-    }
-  }, 15000);
-})();
-</script>
+<div id="loading"><div class="ld-title">سواقة شبين الكوم</div><div class="ld-bar"><i id="ldfill"></i></div><div class="ld-sub" id="ldtext">بنجهّز المعرض...</div></div>
 
 <section id="menu" class="hidden">
   <header class="m-top">
-    <div class="brand"><div class="brand-row"><span class="brand-mark"><svg viewBox="0 0 240 240" fill="none" aria-hidden="true" focusable="false"><defs><linearGradient id="tg" x1="34" y1="24" x2="206" y2="216" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFE0AE"/><stop offset=".5" stop-color="#E3A857"/><stop offset="1" stop-color="#A9711F"/></linearGradient></defs><path d="M44 3 H196 L237 44 V196 L196 237 H44 L3 196 V44 Z" fill="rgba(10,10,11,.92)" stroke="url(#tg)" stroke-width="6.5" stroke-linejoin="round"/><path d="M66 192 L104 72" fill="none" stroke="#F4F1EA" stroke-width="9" stroke-linecap="round"/><path d="M174 192 L136 72" fill="none" stroke="#F4F1EA" stroke-width="9" stroke-linecap="round"/><path d="M120 184 V78" fill="none" stroke="#E3A857" stroke-width="9" stroke-linecap="round" stroke-dasharray="18 15"/></svg></span><h1><b>SHEBIN DRIVE</b></h1></div><small>سواقة شبين الكوم · المنوفية</small></div>
+    <div class="brand"><small>شبين الكوم · المنوفية</small><h1>سواقة <b>شبين الكوم</b></h1></div>
     <div class="wallet"><span id="tok">600</span><em>توكن</em></div>
   </header>
 
@@ -96,7 +42,7 @@
       <button class="nav" id="nextCar" aria-label="التالية">›</button>
     </div>
     <button class="cta" id="cBtn">اختار العربية</button>
-    <div class="code-row"><button class="link" id="codeBtn">كود الحفظ</button><a class="link" href="https://tntawym226-cmyk.github.io/downloads/shebin-game.apk" download="shebin-game.apk">تطبيق الأندرويد APK</a><a class="link" href="https://tntawym226-cmyk.github.io/downloads/shebin-game-desktop.zip" download="shebin-game-desktop.zip">نسخة الكمبيوتر</a><span class="osm">بيانات الخرائط © مساهمو OpenStreetMap</span></div>
+    <div class="code-row"><button class="link" id="codeBtn">كود الحفظ</button><span class="osm">بيانات الخرائط © مساهمو OpenStreetMap</span></div>
   </div>
 
   <div class="sheet hidden" id="setup">

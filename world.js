@@ -661,10 +661,14 @@ export class World {
   buildPeople() {
     const r = rng(4242);
     const parts = [];
-    const g1 = new THREE.BoxGeometry(0.40, 0.92, 0.24); g1.translate(0, 0.60, 0); parts.push(g1);
-    const g2 = new THREE.BoxGeometry(0.46, 0.44, 0.26); g2.translate(0, 1.28, 0); parts.push(g2);
-    const g3 = new THREE.BoxGeometry(0.20, 0.22, 0.20); g3.translate(0, 1.62, 0); parts.push(g3);
+    // legs, body, shoulders, arms, head: a silhouette that reads as a person and not a post
+    for (const sx of [-0.11, 0.11]) { const g = new THREE.BoxGeometry(0.15, 0.62, 0.19); g.translate(sx, 0.31, 0); parts.push(g); }
+    const g1 = new THREE.BoxGeometry(0.40, 0.50, 0.24); g1.translate(0, 0.87, 0); parts.push(g1);
+    const g2 = new THREE.BoxGeometry(0.46, 0.30, 0.26); g2.translate(0, 1.26, 0); parts.push(g2);
+    for (const sx of [-0.27, 0.27]) { const g = new THREE.BoxGeometry(0.11, 0.46, 0.13); g.translate(sx, 1.05, 0); parts.push(g); }
     const geo = mergeGeos(parts);
+    // the head is its own instanced mesh so it can carry a skin tone instead of the shirt colour
+    const headGeo = new THREE.BoxGeometry(0.22, 0.24, 0.22); headGeo.translate(0, 1.58, 0);
     const spots = [];
     for (const p of this.polys) {
       if (p.cls > 2 || p.det !== 0) continue;
@@ -674,17 +678,27 @@ export class World {
         const L = Math.hypot(x1 - x0, z1 - z0); if (L < 6) continue;
         const tx = (x1 - x0) / L, tz = (z1 - z0) / L;
         for (let s2 = r() * 10; s2 < L; s2 += 12 + r() * 12) {
-          const sd = r() < 0.5 ? 1 : -1; const off = w / 2 + 2.0 + r() * 1.0;
-          spots.push({ x: x0 + tx * s2 + (-tz) * off * sd, z: z0 + tz * s2 + tx * off * sd, tx, tz });
+          const sd = r() < 0.5 ? 1 : -1;
+          const nx = -tz * sd, nz = tx * sd;
+          let off = w / 2 + 1.7 + r() * 1.7, px = 0, pz = 0, ok = false;
+          for (let k = 0; k < 10; k++) {          // step out until the pavement is really pavement
+            px = x0 + tx * s2 + nx * off; pz = z0 + tz * s2 + nz * off;
+            if (this.roadAt(px, pz).d > 1.2 && !this.collideCircle(px, pz, 0.5)) { ok = true; break; }
+            off += 0.7;
+          }
+          if (ok) spots.push({ x: px, z: pz, tx, tz, nx, nz });
         }
       }
     }
     if (!spots.length) return;
-    const N = this.q && this.q.low ? 120 : 170;
+    const N = this.q && this.q.low ? 190 : 260;
     const mat = new THREE.MeshStandardMaterial({ roughness: 0.92, metalness: 0 });
     const im = new THREE.InstancedMesh(geo, mat, N);
     im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     im.castShadow = false; im.receiveShadow = false; im.frustumCulled = false;
+    const hm = new THREE.InstancedMesh(headGeo, mat.clone(), N);
+    hm.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    hm.castShadow = false; hm.receiveShadow = false; hm.frustumCulled = false;
     const skin = [0xb08356, 0x8d5f3c, 0xd8b08a, 0x6f4a2f];
     const cloth = [0x2b3a55, 0x6d2f2f, 0x394b3a, 0x8a8f96, 0x1f2226, 0xc9c2b2, 0x4a3f6b, 0x8b6b3a];
     const col = new THREE.Color();
@@ -693,38 +707,69 @@ export class World {
       const sp = spots[Math.floor(r() * spots.length)];
       const pc = new THREE.Color(cloth[Math.floor(r() * cloth.length)]);
       col.setHex(skin[Math.floor(r() * skin.length)]);
-      im.setColorAt(i, pc);
-      this.people.push({ x: sp.x, z: sp.z, tx: sp.tx, tz: sp.tz, ph: r() * 6.28, spd: 0.5 + r() * 0.7, amp: 0.8 + r() * 1.1, sc: 0.92 + r() * 0.16, pc });
+      im.setColorAt(i, pc); hm.setColorAt(i, col.clone().setHex(skin[Math.floor(r() * skin.length)]));
+      this.people.push({ x: sp.x, z: sp.z, tx: sp.tx, tz: sp.tz, nx: sp.nx, nz: sp.nz, dir: r() < 0.5 ? 1 : -1, trav: 0, ph: r() * 6.28, spd: 0.85 + r() * 0.6, sc: 0.92 + r() * 0.16, pc });
     }
-    this.peopleMesh = im; this.peopleSpots = spots;
-    this.scene.add(im);
-    this.tmpM = new THREE.Matrix4(); this.tmpQ = new THREE.Quaternion(); this.tmpV3 = new THREE.Vector3(); this.tmpS = new THREE.Vector3();
+    this.peopleMesh = im; this.headMesh = hm; this.peopleSpots = spots;
+    this.spotGrid = new Map(); this._cand = [];
+    for (const sp of spots) {
+      const k = Math.floor(sp.x / 128) * 100003 + Math.floor(sp.z / 128);
+      let l = this.spotGrid.get(k); if (!l) this.spotGrid.set(k, l = []); l.push(sp);
+    }
+    this.scene.add(im); this.scene.add(hm);
+    this.tmpM = new THREE.Matrix4(); this.tmpQ = new THREE.Quaternion(); this.tmpV3 = new THREE.Vector3(); this.tmpS = new THREE.Vector3(); this.tmpUp = new THREE.Vector3(0, 1, 0);
     this.peopleT = 0;
   }
+  placePerson(p, camPos) {
+    const spots = this.peopleSpots;
+    if (!camPos) { const sp = spots[(Math.random() * spots.length) | 0]; if (sp) { p.x = sp.x; p.z = sp.z; p.tx = sp.tx; p.tz = sp.tz; p.nx = sp.nx; p.nz = sp.nz; } p.trav = 0; p.chk = 0; return; }
+    const cand = this._cand; cand.length = 0;
+    const cx = Math.floor(camPos.x / 128), cz = Math.floor(camPos.z / 128);
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const l = this.spotGrid.get((cx + i) * 100003 + (cz + j)); if (!l) continue;
+      for (const s of l) { const d = Math.hypot(s.x - camPos.x, s.z - camPos.z); if (d > 20 && d < 125) cand.push(s); }
+    }
+    if (!cand.length) { p.trav = 0; p.chk = 0; return; }
+    for (let t = 0; t < 8; t++) {
+      const sp = cand[(Math.random() * cand.length) | 0];
+      const jit = (Math.random() - 0.5) * 12;
+      const nx = sp.x + sp.tx * jit, nz = sp.z + sp.tz * jit;
+      if (this.roadAt(nx, nz).d > 0.9) { p.x = nx; p.z = nz; }
+      else { p.x = sp.x; p.z = sp.z; }
+      p.tx = sp.tx; p.tz = sp.tz; p.nx = sp.nx; p.nz = sp.nz;
+      p.dir = Math.random() < 0.5 ? 1 : -1; p.trav = 0; p.chk = 0;
+      return;
+    }
+  }
+
   tickPeople(dt, camPos) {
     if (!this.people || !this.peopleMesh) return;
     this.peopleT += dt;
-    const M = this.tmpM, Q = this.tmpQ, V = this.tmpV3, S = this.tmpS, spots = this.peopleSpots;
+    const M = this.tmpM, Q = this.tmpQ, V = this.tmpV3, S = this.tmpS, up = this.tmpUp;
+    const shown = this.peopleMesh.count || this.people.length;
+    let budget = 10;   // cap the reshuffles per frame so a fast drive never spikes
+    // every pedestrian keeps walking even when the quality level only draws some of them,
+    // so nobody is left frozen in the road when the count comes back up
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i];
-      // respawn anyone out of view so the pavement in front of the player is busy
-      if (camPos && (Math.hypot(p.x - camPos.x, p.z - camPos.z) > 170)) {
-        for (let t = 0; t < 26; t++) {
-          const sp = spots[Math.floor(Math.random() * spots.length)];
-          const d = Math.hypot(sp.x - camPos.x, sp.z - camPos.z);
-          if (d > 22 && d < 150) { p.x = sp.x; p.z = sp.z; p.tx = sp.tx; p.tz = sp.tz; break; }
-        }
-      }
-      const w = Math.sin(this.peopleT * p.spd + p.ph) * p.amp;
-      const px = p.x + p.tx * w, pz = p.z + p.tz * w;
-      const bob = Math.abs(Math.cos(this.peopleT * p.spd + p.ph)) * 0.05;
-      const dir = Math.cos(this.peopleT * p.spd + p.ph) >= 0 ? 1 : -1;
-      Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(p.tx * dir, p.tz * dir));
-      V.set(px, bob, pz); S.set(p.sc, p.sc, p.sc);
+      const step = p.spd * p.dir * dt;
+      p.x += p.tx * step; p.z += p.tz * step; p.trav += Math.abs(step);
+      p.ph += Math.abs(step) * 3.6;
+      p.chk = (p.chk || 0) + Math.abs(step);
+      if (p.trav > 38) { if (budget > 0) { budget--; this.placePerson(p, camPos); } }
+      else if (p.chk > 0.8) { p.chk = 0; if (this.roadAt(p.x, p.z).d < 0.8 && budget > 0) { budget--; this.placePerson(p, camPos); } }
+      else if (camPos) { const dx = p.x - camPos.x, dz = p.z - camPos.z; if (dx * dx + dz * dz > 125 * 125 && budget > 0) { budget--; this.placePerson(p, camPos); } }
+      if (i >= shown) continue;
+      const bob = Math.abs(Math.sin(p.ph)) * 0.055;
+      const sway = Math.sin(p.ph * 0.5) * 0.05;
+      Q.setFromAxisAngle(up, Math.atan2(p.tx * p.dir, p.tz * p.dir));
+      V.set(p.x + p.nx * sway, bob, p.z + p.nz * sway); S.set(p.sc, p.sc, p.sc);
       M.compose(V, Q, S);
       this.peopleMesh.setMatrixAt(i, M);
+      if (this.headMesh) this.headMesh.setMatrixAt(i, M);
     }
     this.peopleMesh.instanceMatrix.needsUpdate = true;
+    if (this.headMesh) this.headMesh.instanceMatrix.needsUpdate = true;
   }
 
   buildProps() {
