@@ -42,6 +42,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 #menu>*{pointer-events:auto}
 .m-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;padding:calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l));pointer-events:none;background:linear-gradient(180deg,rgba(5,7,12,.85),transparent)}
 .brand small{display:block;color:var(--gold);font-size:11px;letter-spacing:.6px}
+.brand-row{display:flex;align-items:center;gap:8px}
+.brand-mark{display:block;width:30px;height:30px;flex:0 0 30px}
+.brand-mark svg{display:block;width:100%;height:100%}
 .brand h1{margin:2px 0 0;font-size:22px;font-weight:700;line-height:1.15}
 .brand h1 b{background:linear-gradient(180deg,#fff0c0,#c99a3c);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
 .wallet{pointer-events:auto;display:flex;align-items:baseline;gap:5px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(8px)}
