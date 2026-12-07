@@ -175,23 +175,24 @@ function wearTex() {
   }, true);
 }
 
+const PAVE_Y = 0.24;   // top of the raised pavement ribbon
 function groundTex() {
   return canvasTex(512, 512, (x, w, h) => {
-    x.fillStyle = '#b3a184'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#8d877c'; x.fillRect(0, 0, w, h);
     const r = rng(3);
     // broad dirt / dust patches
     for (let i = 0; i < 260; i++) {
       const cx = r() * w, cy = r() * h, rad = 8 + r() * 44;
       const g = x.createRadialGradient(cx, cy, 0, cx, cy, rad);
       const tone = r();
-      const col = tone < 0.4 ? '176,160,132' : tone < 0.7 ? '150,132,104' : '196,186,166';
+      const col = tone < 0.4 ? '158,152,140' : tone < 0.7 ? '126,120,110' : '184,178,166';
       g.addColorStop(0, `rgba(${col},${0.10 + r() * 0.22})`); g.addColorStop(1, `rgba(${col},0)`);
       x.fillStyle = g; x.beginPath(); x.arc(cx, cy, rad, 0, 7); x.fill();
     }
     // gravel and grit
     for (let i = 0; i < 14000; i++) { const v = 120 + r() * 90; x.fillStyle = `rgba(${v},${v - 8},${v - 26},${0.16 + r() * 0.34})`; x.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
     // sparse dry grass clumps
-    for (let i = 0; i < 900; i++) { const g2 = r(); if (g2 > 0.55) continue; x.fillStyle = `rgba(${104 + r() * 30},${110 + r() * 26},${58 + r() * 22},${0.18 + r() * 0.26})`; const px = r() * w, py = r() * h; x.fillRect(px, py, 2 + r() * 6, 2 + r() * 5); }
+    for (let i = 0; i < 420; i++) { const g2 = r(); if (g2 > 0.45) continue; x.fillStyle = `rgba(${96 + r() * 26},${100 + r() * 24},${64 + r() * 20},${0.14 + r() * 0.2})`; const px = r() * w, py = r() * h; x.fillRect(px, py, 2 + r() * 6, 2 + r() * 5); }
     // cracked concrete / plaster debris
     for (let i = 0; i < 120; i++) { x.fillStyle = `rgba(${200 + r() * 40},${196 + r() * 40},${186 + r() * 40},${0.12 + r() * 0.2})`; x.fillRect(r() * w, r() * h, 3 + r() * 12, 2 + r() * 7); }
   }, true);
@@ -296,7 +297,7 @@ export class World {
 
   buildGround() {
     const tex = groundTex(); tex.repeat.set(260, 260);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0, color: 0xffffff }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(26000, 26000), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: 8, polygonOffsetUnits: 8 }));
     m.rotation.x = -Math.PI / 2; m.receiveShadow = true; this.scene.add(m); this.ground = m;
   }
 
@@ -342,7 +343,7 @@ export class World {
     const cm = new THREE.Mesh(cg, curbMat); cm.receiveShadow = true; this.scene.add(cm);
     // raised kerb + pavement: a top ribbon offset out from the carriageway edge, and the
     // vertical kerb face down to the road
-    const edgeGeom = (list, inner, outer, yTop, yBot, uvS) => {
+    const edgeGeom = (list, inner, outer, yTop, yBot, uvS, clip) => {
       const pos = [], uv = [], idx = [];
       for (const p of list) {
         const a = p.xz, n = a.length / 2; if (n < 2) continue;
@@ -367,9 +368,18 @@ export class World {
             const ax2 = A.px + sd * A.nx * (A.o + outer), az2 = A.pz + sd * A.nz * (A.o + outer);
             const bx1 = B.px + sd * B.nx * (B.o + inner), bz1 = B.pz + sd * B.nz * (B.o + inner);
             const bx2 = B.px + sd * B.nx * (B.o + outer), bz2 = B.pz + sd * B.nz * (B.o + outer);
+            if (clip) {
+              // neighbouring ways overlap here, so a naive ribbon lands on someone else's
+              // carriageway: sample the band and drop the quad when it is over asphalt
+              const mx = (ax1 + bx1 + bx2 + ax2) / 4, mz = (az1 + bz1 + bz2 + az2) / 4;
+              const ox = (ax2 + bx2) / 2, oz = (az2 + bz2) / 2;
+              const ix = (ax1 + bx1) / 2, iz = (az1 + bz1) / 2;
+              if (this.roadAt(mx, mz).d < 0.35 || this.roadAt(ox, oz).d < 0.2 || this.roadAt(ix, iz).d < -0.6) continue;
+            }
             let b0 = pos.length / 3;
             pos.push(ax1, yTop, az1, bx1, yTop, bz1, bx2, yTop, bz2, ax2, yTop, az2);
-            uv.push(A.dist / uvS, 0, B.dist / uvS, 0, B.dist / uvS, 1, A.dist / uvS, 1);
+            const vv = (outer - inner) / uvS;   // square slabs: across the band the same scale as along it
+            uv.push(A.dist / uvS, 0, B.dist / uvS, 0, B.dist / uvS, vv, A.dist / uvS, vv);
             idx.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3);
             b0 = pos.length / 3;
             pos.push(ax1, yBot, az1, bx1, yBot, bz1, bx1, yTop, bz1, ax1, yTop, az1);
@@ -385,17 +395,20 @@ export class World {
       return g;
     };
     const walkTex = canvasTex(128, 128, (x, w, h) => {
-      x.fillStyle = '#b8ad97'; x.fillRect(0, 0, w, h); const rr2 = rng(31);
-      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.fillStyle = `rgba(${150 + rr2() * 46},${142 + rr2() * 46},${124 + rr2() * 46},0.55)`; x.fillRect(i * 32 + 1, j * 32 + 1, 30, 30); }
-      x.strokeStyle = 'rgba(88,82,70,0.55)'; x.lineWidth = 2;
+      x.fillStyle = '#8f887a'; x.fillRect(0, 0, w, h); const rr2 = rng(31);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rr2(); x.fillStyle = `rgba(${132 + v * 52},${126 + v * 50},${112 + v * 46},0.85)`; x.fillRect(i * 32 + 2, j * 32 + 2, 28, 28); }
+      x.strokeStyle = 'rgba(62,58,50,0.75)'; x.lineWidth = 3;
       for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * 32, 0); x.lineTo(i * 32, h); x.moveTo(0, i * 32); x.lineTo(w, i * 32); x.stroke(); }
       for (let i = 0; i < 800; i++) { x.fillStyle = `rgba(${70 + rr2() * 50},${66 + rr2() * 50},${58 + rr2() * 50},${0.1 + rr2() * 0.26})`; x.fillRect(rr2() * w, rr2() * h, 2, 2); }
     }, true);
-    const walkMat = new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    // NOTE: the raised-pavement ribbon is built but not added - on this OSM data neighbouring
-    // ways overlap, so the ribbon lands on carriageways. Kept for the next pass.
-    this.walkGeom = edgeGeom(corePolys, 0.0, 2.4, 0.17, 0.02, 2.4);
+    const walkMat = new THREE.MeshStandardMaterial({ map: walkTex, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+    // raised pavement: a 3.2 m paving-tile ribbon from the kerb outward, clipped wherever it
+    // would land on another carriageway (this OSM data has overlapping ways)
+    this.walkGeom = edgeGeom(corePolys, 0.0, 7.0, PAVE_Y, 0.02, 1.4, true);
     this.walkMat = walkMat;
+    const wm = new THREE.Mesh(this.walkGeom, walkMat);
+    wm.receiveShadow = true; wm.frustumCulled = false; this.scene.add(wm);
+    this.walkMesh = wm;
     const ys = [0.07, 0.06, 0.05, 0.04];
     for (let c = 0; c < 4; c++) {
       const tex = c < 2 ? marked : plain;
@@ -763,7 +776,7 @@ export class World {
       const bob = Math.abs(Math.sin(p.ph)) * 0.055;
       const sway = Math.sin(p.ph * 0.5) * 0.05;
       Q.setFromAxisAngle(up, Math.atan2(p.tx * p.dir, p.tz * p.dir));
-      V.set(p.x + p.nx * sway, bob, p.z + p.nz * sway); S.set(p.sc, p.sc, p.sc);
+      V.set(p.x + p.nx * sway, PAVE_Y + bob, p.z + p.nz * sway); S.set(p.sc, p.sc, p.sc);
       M.compose(V, Q, S);
       this.peopleMesh.setMatrixAt(i, M);
       if (this.headMesh) this.headMesh.setMatrixAt(i, M);
