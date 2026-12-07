@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 21:05 v27';
+const BUILD = '2026-12-08 21:30 v28';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -15,23 +15,48 @@ const save = { tokens: 600, owned: ['family'], sel: 'family', colors: {}, odo: 0
 const hash = (e) => { let t = 7; for (let n = 0; n < e.length; n++) t = (t * 31 + e.charCodeAt(n)) >>> 0; return (t % 46656).toString(36); };
 const carIdx = (id) => CARS.findIndex((c) => c.id === id);
 function saveCode() {
-  const e = [Math.floor(save.tokens), save.owned.map(carIdx).join('.'), carIdx(save.sel), Math.round(save.odo)].join('_');
+  const e = [Math.floor(save.tokens), save.owned.map(carIdx).join('.'), carIdx(save.sel), Math.round(save.odo), SHOP_PARTS.map((x) => partLvl(x.id)).join('')].join('_');
   return 'SHB-' + e + '-' + hash(e);
 }
 function loadCode(str) {
   try {
     const m = /^SHB-(.+)-([0-9a-z]+)$/.exec(String(str).trim());
     if (!m || hash(m[1]) !== m[2]) return false;
-    const [n, o, r, l] = m[1].split('_');
+    const [n, o, r, l, pp] = m[1].split('_');
     const own = o.split('.').map((u) => CARS[+u] && CARS[+u].id).filter(Boolean);
     if (!own.length) return false;
-    save.tokens = +n; save.owned = own; save.sel = CARS[+r] ? CARS[+r].id : own[0]; save.odo = +l || 0; persist(); return true;
+    save.tokens = +n; save.owned = own; save.sel = CARS[+r] ? CARS[+r].id : own[0]; save.odo = +l || 0;
+    if (pp && pp.length === SHOP_PARTS.length) SHOP_PARTS.forEach((x, i) => { save.parts[x.id] = Math.max(0, Math.min(3, +pp[i] || 0)); });
+    persist(); return true;
   } catch (e) { return false; }
 }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.owned && s.owned.length) Object.assign(save, s); } catch (e) {}
 const carDef = (id) => CARS.find((c) => c.id === id) || CARS[0];
 const colorOf = (id) => save.colors[id] || carDef(id).color;
+
+/* ------------------------------------------------------- parts & the shop */
+// four bolt-on parts, three levels each. They ride on every car he owns, they are
+// saved with the rest of the profile, and they change the physics the game runs.
+const SHOP_PARTS = [
+  { id: 'engine', name: 'محرك', note: 'سرعة قصوى وتسارع أعلى', prices: [240, 700, 1600], fx: (l) => `السرعة +${4 * l}% · التسارع +${8 * l}%` },
+  { id: 'tires', name: 'إطارات', note: 'تمسك أحسن في اللف', prices: [200, 600, 1400], fx: (l) => `التحكم +${6 * l}%` },
+  { id: 'brakes', name: 'فرامل', note: 'بتوقف أسرع بكتير', prices: [180, 520, 1200], fx: (l) => `قوة الفرملة +${15 * l}%` },
+  { id: 'nitro', name: 'نايترو', note: 'دفعة أقوى وبتخلص أبطأ', prices: [220, 650, 1500], fx: (l) => `مدة النايترو +${25 * l}% · القوة +${5 * l}%` },
+];
+if (!save.parts || typeof save.parts !== 'object') save.parts = {};
+const partLvl = (id) => Math.max(0, Math.min(3, save.parts[id] | 0));
+function defWithParts(id) {
+  const d = Object.assign({}, carDef(id));
+  const e = partLvl('engine'), t = partLvl('tires'), b = partLvl('brakes'), n = partLvl('nitro');
+  d.top = d.top * (1 + 0.04 * e);
+  d.accel = d.accel * (1 + 0.08 * e);
+  d.grip = d.grip * (1 + 0.06 * t);
+  d.brakeK = 1 + 0.15 * b;
+  d.nitroK = 1 + 0.25 * n;
+  d.nitroBoost = 1.22 + 0.05 * n;
+  return d;
+}
 
 /* -------------------------------------------------------------- renderer */
 const canvas = $('gl');
@@ -149,7 +174,8 @@ function refreshGarage(scroll) {
   els.tok.textContent = Math.floor(save.tokens);
   els.cName.textContent = c.name; els.cNote.textContent = c.note;
   els.cPrice.textContent = owned ? (save.sel === c.id ? 'مستخدمة دلوقتي' : 'ملكك') : c.price + ' توكن'; els.cPrice.className = 'price' + (owned ? ' own' : '');
-  STAT_DEFS.forEach(([, f], i) => (statBars[i].style.width = Math.round(clamp(f(c), 0.08, 1) * 100) + '%'));
+  const cUp = owned ? defWithParts(c.id) : c;
+  STAT_DEFS.forEach(([, f], i) => (statBars[i].style.width = Math.round(clamp(f(cUp), 0.08, 1) * 100) + '%'));
   els.cSw.style.visibility = owned ? 'visible' : 'hidden';
   els.cSw.querySelectorAll('.sw').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === colorOf(c.id).toLowerCase()));
   if (owned) { els.cBtn.disabled = false; els.cBtn.textContent = 'اركب العربية دي'; }
@@ -290,7 +316,7 @@ function updateTraffic(dt) {
 
 function buildPlayer() {
   if (car) scene.remove(car);
-  cdef = carDef(save.sel); car = buildCar(cdef, colorOf(cdef.id)); car.rotation.order = 'YXZ'; scene.add(car);
+  cdef = defWithParts(save.sel); car = buildCar(cdef, colorOf(cdef.id)); car.rotation.order = 'YXZ'; scene.add(car);
   hlL = new THREE.SpotLight(0xfff0d0, 0, 120, 0.55, 0.6, 1.2); hlR = hlL.clone();
   for (const [l, sx] of [[hlL, -1], [hlR, 1]]) { l.position.set(sx * cdef.wid * 0.3, 0.75, cdef.len / 2 - 0.2); const tg = new THREE.Object3D(); tg.position.set(sx * cdef.wid * 0.3, 0.2, cdef.len / 2 + 30); car.add(l, tg); l.target = tg; }
   // crumple panels: they show up as the body takes damage
@@ -680,7 +706,7 @@ function drawCockpit() {
 
 /* ------------------------------------------------------------- physics */
 function stepCar(dt) {
-  const topMS = (cdef.top / 3.6) * (inp.nitro && P.nitro > 0.02 ? 1.22 : 1);
+  const topMS = (cdef.top / 3.6) * (inp.nitro && P.nitro > 0.02 ? (cdef.nitroBoost || 1.22) : 1);
   const fx = Math.sin(P.h), fz = Math.cos(P.h), rx = Math.cos(P.h), rz = -Math.sin(P.h);
   let vf = P.vx * fx + P.vz * fz, vl = P.vx * rx + P.vz * rz;
   const hasFuel = P.fuel > 0;
@@ -689,13 +715,13 @@ function stepCar(dt) {
   let a = 0;
   if (gas) a += cdef.accel * (nit ? 1.9 : 1) * clamp(1 - Math.max(0, vf) / topMS, 0, 1) * (vf < 0 ? 1.8 : 1);
   if (inp.rev && hasFuel) { if (vf > 1.2) a -= 30 * (cdef.grip / 9); else a -= 5.5 * clamp(1 - (-vf) / 11, 0, 1); }
-  if (inp.brake) { if (Math.abs(vf) > 0.3) a -= Math.sign(vf) * 32 * (cdef.grip / 9); }
+  if (inp.brake) { if (Math.abs(vf) > 0.3) a -= Math.sign(vf) * 32 * (cdef.grip / 9) * (cdef.brakeK || 1); }
   const drag = 0.35 + 0.0009 * vf * vf + (off ? 3.2 : 0); a -= Math.sign(vf) * drag;
   const vf0 = vf; vf += a * dt; if ((vf0 > 0 && vf < 0 && !inp.rev && !gas) || (vf0 < 0 && vf > 0 && !gas)) vf = 0;
   if (!gas && !inp.rev && !inp.brake && Math.abs(vf) < 0.4) vf = 0;
   if (off) { const cap = topMS * 0.55; if (vf > cap) vf -= (vf - cap) * Math.min(1, dt * 1.4); }
   // nitro bar
-  if (nit) P.nitro = Math.max(0, P.nitro - dt * 0.28); else P.nitro = Math.min(1, P.nitro + dt * (inp.nitro ? 0 : 0.06));
+  if (nit) P.nitro = Math.max(0, P.nitro - dt * 0.28 / (cdef.nitroK || 1)); else P.nitro = Math.min(1, P.nitro + dt * (inp.nitro ? 0 : 0.06));
   // steering
   const sIn = clamp((inp.l ? -1 : 0) + (inp.r ? 1 : 0) + inp.tilt, -1, 1) * -1; // left = positive yaw
   const sp = Math.abs(vf), maxS = lerp(0.62, 0.15, clamp(sp / ((cdef.top / 3.6) * 0.9), 0, 1)) * (cdef.steer / 2.5);
@@ -958,7 +984,7 @@ function frame(now) {
     renderer.render(show, showCam); return;
   }
   if (state === 'loading') { renderer.render(show, showCam); return; }
-  if (state === 'pause') { renderer.render(scene, camera); return; }
+  if (state === 'pause' || state === 'shop') { renderer.render(scene, camera); return; }
   if (state !== 'drive') return;
   if (race && race.t0 === 0) race.t0 = performance.now();
   let rem = dt; while (rem > 0) { const s = Math.min(rem, 1 / 90); stepCar(s); rem -= s; }
@@ -966,10 +992,12 @@ function frame(now) {
   if (race) race.meshes.forEach((m, i) => { if (i % 2 === 1) m.rotation.z += dt * 2; });
   if (hornTick(inp.horn)) { }
   if (rain.visible) { const u = rain.material.uniforms; u.t.value = timeNow; u.c.value.copy(camera.position); u.w.value.set(-P.vx, 0, -P.vz); }
+  nearT -= dt; if (nearT <= 0) { nearT = 0.25; const nearStation = world && world.stations && world.stations.some((st) => Math.hypot(P.x - st.x, P.z - st.z) < 13); shopNearBtn.classList.toggle('hidden', !nearStation || state !== 'drive'); }
   hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHud(0.2); updateAudio(); } miniT -= dt; if (miniT <= 0) { miniT = 0.07; drawMini(); } gaugeT -= dt; if (gaugeT <= 0) { gaugeT = 0.05; drawGauge(); if (camMode === 'cockpit') drawCockpit(); }
   saveT += dt; if (saveT > 6) { saveT = 0; persist(); }
   renderer.render(scene, camera);
 }
+let nearT = 0;
 let hornState = false;
 function hornTick(on) { if (on !== hornState) { hornState = on; hornOn(on); } return on; }
 
@@ -984,5 +1012,104 @@ async function boot() {
   setTimeout(() => ensureWorld().catch((e) => console.error(e)), 400);
   requestAnimationFrame(frame);
 }
-window.__game = { P, opt, save, build: BUILD, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
+/* ------------------------------------------------------------ shop screen */
+let shopOpen = false, shopBackTo = 'menu';
+const shopEl = document.createElement('div');
+shopEl.id = 'shop'; shopEl.className = 'hidden';
+document.body.appendChild(shopEl);
+const shopStyle = document.createElement('style');
+shopStyle.textContent = `
+#shop{position:fixed;inset:0;z-index:40;background:linear-gradient(180deg,#0b0f16,#131a24 40%,#0b0f16);
+  color:#f2efe7;font-family:inherit;display:flex;flex-direction:column;overflow:hidden;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px calc(env(safe-area-inset-bottom,0px) + 12px)}
+#shop.hidden{display:none}
+#shop .sh-top{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#shop .sh-back{background:#1d2733;color:#f2efe7;border:1px solid #33414f;border-radius:12px;padding:8px 14px;font:inherit;font-size:14px}
+#shop .sh-t{flex:1;text-align:center;font-weight:700;font-size:17px;color:#ffd479}
+#shop .sh-tok{font-size:15px;font-weight:700;background:#1d2733;border:1px solid #3a4a3a;border-radius:12px;padding:6px 10px;color:#8ce39a}
+#shop .sh-note{font-size:12px;line-height:1.7;color:#9fb0c0;margin:0 2px 10px;text-align:center}
+#shop .sh-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+#shop .part{background:#161f29;border:1px solid #26333f;border-radius:16px;padding:12px 14px;transition:border-color .2s,background .2s}
+#shop .part.bought{border-color:#5ac47a;background:#16281d}
+#shop .part-top{display:flex;justify-content:space-between;align-items:baseline;font-size:16px}
+#shop .part-top b{color:#fff}
+#shop .part-top span{font-size:12px;color:#ffd479}
+#shop .pips{display:flex;gap:6px;margin:8px 0 6px}
+#shop .pips i{width:26px;height:6px;border-radius:4px;background:#2a3743}
+#shop .pips i.on{background:linear-gradient(90deg,#ffd479,#ff9d3d)}
+#shop .part-note{font-size:12.5px;color:#9fb0c0}
+#shop .part-fx{font-size:12px;color:#7fe0a1;margin-top:4px;min-height:16px}
+#shop .buy{margin-top:10px;width:100%;padding:11px;border-radius:12px;border:0;font:inherit;font-size:14.5px;font-weight:700;
+  background:linear-gradient(180deg,#ffd479,#f0a52c);color:#20180a}
+#shop .buy:disabled{background:#22303c;color:#6b7d8c}
+#shopNear{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:30;border:0;border-radius:14px;padding:12px 16px;
+  font:inherit;font-size:14px;font-weight:700;background:linear-gradient(180deg,#ffd479,#f0a52c);color:#20180a;box-shadow:0 6px 18px #0009}
+#shopNear.hidden{display:none}
+#garageShop{position:absolute;top:10px;left:10px;z-index:6;border:1px solid #3a4a3a;background:#16281dcc;color:#8ce39a;
+  border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700}
+`;
+document.head.appendChild(shopStyle);
+
+function shopRender() {
+  shopEl.innerHTML = `<div class="sh-top"><button class="sh-back">رجوع</button><div class="sh-t">محل قطع الغيار</div><div class="sh-tok">🪙 <b>0</b></div></div>
+    <div class="sh-note">القطع بتركب على كل عربياتك وبتفضل محفوظة بعد ما تقفل اللعبة.</div>
+    <div class="sh-list">${SHOP_PARTS.map((p) => `<div class="part" data-id="${p.id}">
+      <div class="part-top"><b>${p.name}</b><span class="lvl"></span></div>
+      <div class="pips"><i></i><i></i><i></i></div>
+      <div class="part-note">${p.note}</div>
+      <div class="part-fx"></div>
+      <button class="buy"></button></div>`).join('')}</div>`;
+  shopEl.querySelector('.sh-back').onclick = closeShop;
+  shopEl.querySelectorAll('.part').forEach((el) => {
+    const p = SHOP_PARTS.find((x) => x.id === el.dataset.id);
+    el.querySelector('.buy').onclick = () => buyPart(p, el);
+  });
+}
+function shopRefresh() {
+  const tokEl = shopEl.querySelector('.sh-tok b'); if (tokEl) tokEl.textContent = Math.floor(save.tokens);
+  shopEl.querySelectorAll('.part').forEach((el) => {
+    const p = SHOP_PARTS.find((x) => x.id === el.dataset.id); const lv = partLvl(p.id);
+    el.querySelector('.lvl').textContent = lv >= 3 ? 'أعلى مستوى' : `مستوى ${lv} من 3`;
+    el.querySelectorAll('.pips i').forEach((i, k) => { i.className = k < lv ? 'on' : ''; });
+    el.querySelector('.part-fx').textContent = lv ? p.fx(lv) : 'لسه مش مركّبة';
+    const b = el.querySelector('.buy');
+    if (lv >= 3) { b.textContent = 'خلصت التطوير'; b.disabled = true; }
+    else { const pr = p.prices[lv]; b.textContent = save.tokens >= pr ? `اشتري بـ ${pr} توكن` : `ناقصك ${Math.ceil(pr - save.tokens)} توكن`; b.disabled = save.tokens < pr; }
+  });
+}
+function buyPart(p, el) {
+  const lv = partLvl(p.id); if (lv >= 3) return;
+  const pr = p.prices[lv]; if (save.tokens < pr) return;
+  save.tokens -= pr; save.parts[p.id] = lv + 1; persist();
+  try { cdef = defWithParts(save.sel); if (P.fuel > cdef.tank) P.fuel = cdef.tank; } catch (e) {}
+  blip(880, 0.18, 'triangle', 0.4); blip(1180, 0.22, 'triangle', 0.32);
+  if (el) { el.classList.add('bought'); setTimeout(() => el.classList.remove('bought'), 600); }
+  shopRefresh();
+  try { refreshGarage(); } catch (e) {}
+  try { updateHud(0.2); } catch (e) {}
+  toast(`${p.name} مستوى ${lv + 1}`, 1800);
+  return true;
+}
+function openShop() {
+  shopBackTo = state === 'drive' ? 'drive' : 'menu';
+  if (state === 'drive') state = 'shop';
+  shopOpen = true; shopRender(); shopRefresh(); shopEl.classList.remove('hidden');
+}
+function closeShop() {
+  shopOpen = false; shopEl.classList.add('hidden');
+  if (shopBackTo === 'drive' && state === 'shop') state = 'drive';
+}
+const shopNearBtn = document.createElement('button');
+shopNearBtn.id = 'shopNear'; shopNearBtn.className = 'hidden'; shopNearBtn.textContent = '🔧 الورشة';
+document.body.appendChild(shopNearBtn);
+shopNearBtn.onclick = () => openShop();
+// a shop button on the garage screen too, so the menu is not a dead end
+const garageEl = $('garage');
+if (garageEl) {
+  const gs = document.createElement('button');
+  gs.id = 'garageShop'; gs.textContent = '🔧 قطع الغيار';
+  gs.onclick = () => { initAudio(); openShop(); };
+  garageEl.appendChild(gs);
+}
+
+window.__game = { P, opt, save, build: BUILD, get parts() { return save.parts; }, get partLvl() { return partLvl; }, openShop, closeShop, buyPartById(id) { const p = SHOP_PARTS.find((x) => x.id === id); return buyPart(p); }, defWithParts, get hp() { return P.hp; }, damage(v) { applyDamage(v); }, get car() { return car; }, get daily() { return dailyNow(); }, renderer, simulate(sec){ let r=sec; while(r>0){ const st=Math.min(r,1/90); stepCar(st); r-=st; } return { vf:P.vf, kmh:Math.hypot(P.vx,P.vz)*3.6 }; }, get world() { return world; }, get traffic() { return traffic; }, startGame, toMenu, setShowCar, pickCar, inp, get state() { return state; }, set state(v) { state = v; }, get camMode() { return camMode; }, setCam(m) { camMode = m; applyCamMode(); }, get fps() { return fps; }, get simT() { return timeNow; }, get cam() { return camera; }, get ren() { return renderer; } };
 boot();
