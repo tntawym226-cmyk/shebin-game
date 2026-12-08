@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-09 00:50 v37';
+const BUILD = '2026-12-08 09:55 v38';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -1002,13 +1002,39 @@ function governor() {
 }
 // far building rings are dropped on the low levels; the near ring always stays
 function qCullChunks(camPos) {
-  if (qRing > 1e8 || !world || !world.chunkMeshes) return;
-  const r2 = qRing * qRing;
-  for (const m of world.chunkMeshes) {
-    if (!m.geometry || !m.geometry.boundingSphere) continue;
-    const c = m.geometry.boundingSphere.center;
-    const dx = c.x - camPos.x, dz = c.z - camPos.z;
-    m.visible = dx * dx + dz * dz < r2;
+  if (!world) return;
+  if (qRing < 1e8 && world.chunkMeshes) {
+    const r2 = qRing * qRing;
+    for (const m of world.chunkMeshes) {
+      if (!m.geometry || !m.geometry.boundingSphere) continue;
+      const c = m.geometry.boundingSphere.center;
+      const dx = c.x - camPos.x, dz = c.z - camPos.z;
+      m.visible = dx * dx + dz * dz < r2;
+    }
+  }
+  // shopfronts are a 3.5 m ground-floor panel: past ~300 m they are under a pixel, and the
+  // building facade behind them is a separate mesh, so dropping the far cells leaves no hole
+  if (world.shopMeshes) {
+    for (const m of world.shopMeshes) {
+      const bs = m.geometry && m.geometry.boundingSphere; if (!bs) continue;
+      const dx = bs.center.x - camPos.x, dz = bs.center.z - camPos.z;
+      m.visible = Math.sqrt(dx * dx + dz * dz) - bs.radius < 300;
+    }
+  }
+  // street furniture is instanced per 500 m cell: a cell past ~700 m is two pixels of lamp,
+  // and each one is its own draw call, so the far cells are dropped from the frame
+  if (world.propMeshes) {
+    const pr2 = 700 * 700;
+    for (const m of world.propMeshes) {
+      const bs = m.boundingSphere; if (!bs || bs.radius > 1400) continue;
+      const dx = bs.center.x - camPos.x, dz = bs.center.z - camPos.z;
+      m.visible = dx * dx + dz * dz < pr2;
+    }
+  }
+  // the lamp light pools are additive planes with opacity 0 by day: no point submitting them
+  if (world.glowMeshes) {
+    const night = !!(world.P && world.P.night > 0.02);
+    for (const m of world.glowMeshes) m.visible = night;
   }
 }
 /* --------------------------------------------------- city map + districts */

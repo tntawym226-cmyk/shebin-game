@@ -430,7 +430,17 @@ export class World {
     const palette = [0xd9c9a3, 0xcdb78f, 0xe2d6bd, 0xb9a98a, 0xc7a77a, 0xe8dcc6, 0xb48a6a, 0xa8a699, 0xd8b48a, 0xc9d1c4, 0xe5c9b0, 0x9fb0b8, 0xeae4d6, 0xa9a49a, 0x8f4b39, 0x9c5540, 0xb06a4c, 0xd6cfc0];
     this.bMat = new THREE.MeshStandardMaterial({ map: dayTex, emissiveMap: litTex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.92, vertexColors: true });
     const chunks = new Map();
-    const shops = { pos: [], uv: [], nrm: [], idx: [] };
+    // shopfronts are the heaviest geometry in the city, so they are bucketed into the same
+    // 400 m cells as the buildings: one mesh per cell means the far ones are frustum-culled
+    // instead of every shopfront in Shebin riding in a single always-drawn mesh
+    const shopChunks = new Map();
+    const shopBuf = (cx, cz) => {
+      const key = Math.floor(cx / 400) * 1000 + Math.floor(cz / 400);
+      let s = shopChunks.get(key);
+      if (!s) shopChunks.set(key, s = { pos: [], uv: [], nrm: [], idx: [] });
+      return s;
+    };
+    let shopQuads = 0;
     const place = (cx, cz, ang, w, d, h, col, simple) => {
       this.buildings.push({ x: cx, z: cz, a: ang, hw: w / 2, hd: d / 2, h });
       const bi = this.buildings.length - 1;
@@ -481,17 +491,19 @@ export class World {
           shopFaces++;
           const fcx = (a[0] + b[0]) / 2 - cx, fcz = (a[1] + b[1]) / 2 - cz; const fl = Math.hypot(fcx, fcz) || 1;
           const gh = 3.5, ox = (fcx / fl) * 0.06, oz = (fcz / fl) * 0.06;
-          const base2 = shops.pos.length / 3;
-          shops.pos.push(a[0] + ox, 0.02, a[1] + oz, b[0] + ox, 0.02, b[1] + oz, b[0] + ox, gh, b[1] + oz, a[0] + ox, gh, a[1] + oz);
+          const sh = shopBuf(cx, cz);
+          const base2 = sh.pos.length / 3;
+          sh.pos.push(a[0] + ox, 0.02, a[1] + oz, b[0] + ox, 0.02, b[1] + oz, b[0] + ox, gh, b[1] + oz, a[0] + ox, gh, a[1] + oz);
           const cell = Math.floor(r() * this.shop.count);
           const cu = (cell % this.shop.cols) / this.shop.cols, cv = Math.floor(cell / this.shop.cols) / this.shop.rows;
           const su = 1 / this.shop.cols, sv = 1 / this.shop.rows, rep = Math.max(1, Math.round(len / 7));
           // U runs along the face direction, which is already left-to-right as seen from outside:
           // with nx=dz/len, nz=-dx/len the right-hand axis is always +d, so the old winding test
           // (always -len) flipped every sign and mirrored every shop name. No flip.
-          shops.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
-          for (let q = 0; q < 4; q++) shops.nrm.push(fcx / fl, 0, fcz / fl);
-          shops.idx.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
+          sh.uv.push(cu, 1 - cv - sv, cu + su * rep, 1 - cv - sv, cu + su * rep, 1 - cv, cu, 1 - cv);
+          for (let q = 0; q < 4; q++) sh.nrm.push(fcx / fl, 0, fcz / fl);
+          sh.idx.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
+          shopQuads++;
 
           const awR = r();
           if (AWNINGS && awR < 0.72) {
@@ -621,17 +633,22 @@ export class World {
     }
     let _v = 0, _q = 0;
     for (const ch of chunks.values()) { _v += ch.pos.length / 3; _q += ch.idx.length / 3; }
-    this.stats = { buildings: this.buildings.length, verts: Math.round(_v), tris: Math.round(_q), chunks: chunks.size, shops: shops.pos.length / 3 };
-    if (shops.pos.length) {
-      const sg = new THREE.BufferGeometry();
-      sg.setAttribute('position', new THREE.Float32BufferAttribute(shops.pos, 3));
-      sg.setAttribute('normal', new THREE.Float32BufferAttribute(shops.nrm, 3));
-      sg.setAttribute('uv', new THREE.Float32BufferAttribute(shops.uv, 2));
-      sg.setIndex(shops.idx); sg.computeBoundingSphere();
-      this.shopMat = new THREE.MeshStandardMaterial({ map: this.shop.tex, emissiveMap: this.shop.tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.62, metalness: 0.08, side: THREE.DoubleSide });
-      const sm = new THREE.Mesh(sg, this.shopMat); sm.receiveShadow = true; this.scene.add(sm); this.shopMesh = sm;
-    }
+    this.stats = { buildings: this.buildings.length, verts: Math.round(_v), tris: Math.round(_q), chunks: chunks.size, shops: shopQuads, shopChunks: shopChunks.size };
     this.chunkMeshes = [];
+    this.shopMeshes = [];
+    if (shopQuads) {
+      this.shopMat = new THREE.MeshStandardMaterial({ map: this.shop.tex, emissiveMap: this.shop.tex, emissive: new THREE.Color(0xffffff), emissiveIntensity: 0, roughness: 0.62, metalness: 0.08, side: THREE.DoubleSide });
+      for (const s of shopChunks.values()) {
+        const sg = new THREE.BufferGeometry();
+        sg.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3));
+        sg.setAttribute('normal', new THREE.Float32BufferAttribute(s.nrm, 3));
+        sg.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2));
+        sg.setIndex(s.idx); sg.computeBoundingSphere();
+        const sm = new THREE.Mesh(sg, this.shopMat); sm.receiveShadow = true; this.scene.add(sm);
+        this.shopMeshes.push(sm); this.chunkMeshes.push(sm);
+      }
+      this.shopMesh = this.shopMeshes[0] || null;
+    }
     for (const ch of chunks.values()) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(ch.pos, 3));
@@ -831,6 +848,9 @@ export class World {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a4e55, roughness: 0.6, metalness: 0.6 });
     this.lampHeadMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, emissive: 0xffd9a0, emissiveIntensity: 0 });
     this.lampItems = []; this.lampHidden = new Set(); this.lampGrid = new Map();
+    // street furniture is instanced per 500 m cell, which is thousands of tiny draw calls: the
+    // far cells are kept here so the frame loop can drop the ones past the point of being a pixel
+    this.propMeshes = []; this.glowMeshes = [];
     for (const grp of chunkBy(lampPos, 500)) {
       const mp = new THREE.InstancedMesh(poleG, poleMat, grp.length), ma = new THREE.InstancedMesh(armG, poleMat, grp.length), mh = new THREE.InstancedMesh(headG, this.lampHeadMat, grp.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(1, 1, 1), ps = new THREE.Vector3();
@@ -842,7 +862,7 @@ export class World {
         const gkey = Math.floor(x / 24) * 100003 + Math.floor(z / 24);
         let lg = this.lampGrid.get(gkey); if (!lg) this.lampGrid.set(gkey, lg = []); lg.push(k);
       });
-      for (const m of [mp, ma, mh]) { m.castShadow = false; m.computeBoundingSphere(); this.scene.add(m); }
+      for (const m of [mp, ma, mh]) { m.castShadow = false; m.computeBoundingSphere(); this.scene.add(m); this.propMeshes.push(m); }
     }
     // ground light pools (night only)
     const glowTex = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 62); g.addColorStop(0, 'rgba(255,214,150,0.55)'); g.addColorStop(1, 'rgba(255,214,150,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h); });
@@ -851,7 +871,7 @@ export class World {
     for (const grp of chunkBy(lampPos, 500)) {
       const mg = new THREE.InstancedMesh(glowG, this.glowMat, grp.length); const m4 = new THREE.Matrix4();
       grp.forEach(([x, z, ang], i) => { m4.makeTranslation(x + Math.cos(ang) * 1.6, 0.12, z - Math.sin(ang) * 1.6); mg.setMatrixAt(i, m4); });
-      mg.computeBoundingSphere(); this.scene.add(mg);
+      mg.computeBoundingSphere(); this.scene.add(mg); this.glowMeshes.push(mg);
     }
     // trees
     const trunkG = new THREE.CylinderGeometry(0.30, 0.42, 3.0, 6); trunkG.translate(0, 1.5, 0);
@@ -862,7 +882,7 @@ export class World {
       const a = new THREE.InstancedMesh(trunkG, trunkMat, grp.length), b = new THREE.InstancedMesh(crownG, leafMat, grp.length);
       const m4 = new THREE.Matrix4(), col = new THREE.Color();
       grp.forEach(([x, z, k], i) => { const s = 0.8 + k * 0.7; m4.makeScale(s, s, s); m4.setPosition(x, 0, z); a.setMatrixAt(i, m4); b.setMatrixAt(i, m4); b.setColorAt(i, col.setHSL(0.26 + k * 0.05, 0.4, 0.28 + k * 0.1)); });
-      for (const m of [a, b]) { m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m); }
+      for (const m of [a, b]) { m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m); this.propMeshes.push(m); }
     }
     // palms
     const ptrunk = new THREE.CylinderGeometry(0.26, 0.40, 7, 6); ptrunk.translate(0, 3.5, 0);
@@ -873,7 +893,7 @@ export class World {
     for (const grp of chunkBy(palmPos, 500)) {
       const a = new THREE.InstancedMesh(ptrunk, trunkMat, grp.length), b = new THREE.InstancedMesh(pcG, frondMat, grp.length); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), ps = new THREE.Vector3();
       grp.forEach(([x, z, k], i) => { const s = 0.8 + k * 0.5; q.setFromAxisAngle(up, k * 6.28); sc.set(s, s, s); ps.set(x, 0, z); m4.compose(ps, q, sc); a.setMatrixAt(i, m4); b.setMatrixAt(i, m4); });
-      for (const m of [a, b]) { m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m); }
+      for (const m of [a, b]) { m.castShadow = true; m.computeBoundingSphere(); this.scene.add(m); this.propMeshes.push(m); }
     }
   }
 
