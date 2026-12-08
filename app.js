@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 09:55 v38';
+const BUILD = '2026-12-08 13:41 v39';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -385,7 +385,7 @@ async function startGame() {
   try { if (!worldReady) { $('loading').classList.remove('off'); loadingStep('بنبني شوارع شبين الكوم من خريطة حقيقية...', 40); await new Promise((r) => setTimeout(r, 40)); await ensureWorld(); } } catch (e) { console.error(e); toast('حصلت مشكلة في تحميل الخريطة'); $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; $('loading').classList.add('off'); return; }
   buildPlayer(); const ph = phaseNow(); const PH = world.setTime(ph);
   scene.environment = envOut[ph]; scene.fog.color.set(PH.fog); scene.fog.near = ph === 'day' ? 95 : 55; scene.fog.far = opt.weather === 'rain' ? 440 : (ph === 'day' ? 1300 : 980); renderer.toneMappingExposure = PH.exp;
-  if (car) { car.userData.paint.envMapIntensity = ph === 'night' ? 1.7 : 1.1; car.userData.paint.needsUpdate = true; }
+  if (car) { car.userData.paint.envMapIntensity = ph === 'night' ? 1.45 : 0.62; car.userData.paint.needsUpdate = true; }
   world.setWet(opt.weather === 'rain'); rain.visible = opt.weather === 'rain'; if (rain.visible) scene.fog.color.lerp(new THREE.Color(0x707a86), 0.55);
   resetCar(false); P.fuel = cdef.tank; P.nitro = 1; P.odoAcc = 0; P.hp = 100; P.dead = false; P.driftT = 0; lastTok = save.tokens; updateDmgVisual(); camMode = opt.cam; applyCamMode();
   clearRace(); if (opt.mode === 'race') setupRace(); buildTraffic();

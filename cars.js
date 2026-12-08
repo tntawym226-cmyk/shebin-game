@@ -78,13 +78,13 @@ export function buildCar(def, colorHex, lod) {
   const body = new THREE.Group(); root.add(body);
   const interior = new THREE.Group(); interior.visible = false; root.add(interior);
 
-  const paint = new THREE.MeshPhysicalMaterial({ color: colorHex || def.color, metalness: 0.55, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.1 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: colorHex || def.color, metalness: 0.42, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 0.8 });
   const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0.9, roughness: 0.06, envMapIntensity: 1.6, transparent: true, opacity: 0.88 }));
   const dark = M('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.3 }));
   const chrome = M('chrome', () => new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.15, metalness: 1, envMapIntensity: 1.4 }));
   const tire = M('tire', () => new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 }));
   const head = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c8, emissiveIntensity: 0.4, roughness: 0.2 });
-  const tail = new THREE.MeshStandardMaterial({ color: 0x8a0a14, emissive: 0xff1020, emissiveIntensity: 0.5, roughness: 0.3 });
+  const tail = new THREE.MeshStandardMaterial({ color: 0xb3121c, emissive: 0xff2028, emissiveIntensity: 0.55, roughness: 0.28 });
   const rev = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.3 });
 
   // Hull (below the beltline): side profile extruded across the width.
@@ -151,7 +151,7 @@ export function buildCar(def, colorHex, lod) {
   for (const sd of [-1, 1]) {
     const hl = box(hlW, 0.1, 0.06, head, sd * (W / 2 - hlW / 2 - 0.08), S.noseLow + 0.18, fz - 0.015);
     body.add(hl);
-    const tl = box(def.body === 'sedan' || def.body === 'hatch' ? 0.34 : 0.4, 0.1, 0.05, tail, sd * (W / 2 - 0.25), S.belt - 0.02 + (S.bed ? 0.05 : 0), -nz + 0.01);
+    const tl = box(def.body === 'sedan' || def.body === 'hatch' ? 0.34 : 0.4, 0.12, 0.05, tail, sd * (W / 2 - 0.25), S.belt - 0.02 + (S.bed ? 0.05 : 0), -nz + 0.01);
     body.add(tl);
     const rl = box(0.1, 0.05, 0.04, rev, sd * (W / 2 - 0.55), S.belt - 0.12, -nz + 0.005); body.add(rl);
   }
@@ -159,8 +159,22 @@ export function buildCar(def, colorHex, lod) {
     body.add(box(W * 0.62, 0.035, 0.05, tail, 0, S.belt + 0.02, -nz + 0.015)); // rear light bar
     body.add(box(W * 0.7, 0.02, 0.05, chrome, 0, S.belt - 0.07, -nz + 0.012));
   }
-  // rear bumper & plate
+  // rear bumper & plate: a body-colour bar over a dark valance, so the tail has a waist
+  body.add(box(W * 0.95, 0.19, 0.06, paint, 0, g + 0.34, -nz + 0.018));
   body.add(box(W * 0.9, 0.12, 0.08, dark, 0, g + 0.2, -nz + 0.03));
+  // rear end depth: the back of the car is what he looks at all game, so it gets a valance,
+  // two pipes and a boot seam instead of one flat painted wall
+  if (!lod) {
+    body.add(box(W * 0.88, 0.2, 0.05, dark, 0, g + 0.09, -nz + 0.015));
+    const pipeG = new THREE.CylinderGeometry(0.055, 0.055, 0.15, 12); pipeG.rotateX(Math.PI / 2);
+    for (const sd of [-1, 1]) {
+      const ex = new THREE.Mesh(pipeG, chrome); ex.castShadow = false;
+      ex.position.set(sd * W * 0.27, g + 0.11, -nz - 0.025); body.add(ex);
+    }
+    if (!S.bed) body.add(box(W * 0.86, 0.014, 0.014, dark, 0, S.trunk + 0.006, z(S.zB) + 0.05));
+    // roof antenna, the little silhouette detail that reads at distance
+    const ant = box(0.02, 0.22, 0.02, dark, 0, S.roof + 0.11, z(S.zRB) + 0.18); ant.rotation.x = -0.22; body.add(ant);
+  }
   const plateM = plateTexture();
   if (!lod) { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), plateM); pf.position.set(0, g + 0.2, fz + 0.012); body.add(pf);
   const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), plateM); pr.position.set(0, g + 0.42, -nz - 0.03); pr.rotation.y = Math.PI; body.add(pr); }
