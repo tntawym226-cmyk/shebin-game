@@ -94,7 +94,7 @@ export function buildCar(def, colorHex, lod) {
     if (!lod) root.add(contact);
   }
 
-  const paint = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(colorHex || def.color).multiplyScalar(0.86), metalness: 0.06, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.42 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(colorHex || def.color).multiplyScalar(0.86), metalness: 0.06, roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3, envMapIntensity: 0.28, specularIntensity: 0.45 });
   const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x243040, metalness: 0.55, roughness: 0.1, envMapIntensity: 1.15, transparent: true, opacity: 0.86 }));
   const dark = M('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.3 }));
   const chrome = M('chrome', () => new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.15, metalness: 1, envMapIntensity: 1.4 }));

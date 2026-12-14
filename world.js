@@ -144,11 +144,11 @@ function asphaltTex(marked) {
     for (let i = 0; i < 7; i++) { const ox = w * (0.46 + r() * 0.08), oy = r() * h, rad = 3 + r() * 7; const g2 = x.createRadialGradient(ox, oy, 0, ox, oy, rad); g2.addColorStop(0, 'rgba(10,10,12,0.55)'); g2.addColorStop(1, 'rgba(10,10,12,0)'); x.fillStyle = g2; x.beginPath(); x.arc(ox, oy, rad, 0, 7); x.fill(); }
     if (marked) {
       // edge lines, worn in places
-      for (const u of [0.035, 0.965]) { for (let seg = 0; seg < 8; seg++) { if (r() < 0.18) continue; x.fillStyle = `rgba(228,226,216,${0.5 + r() * 0.3})`; x.fillRect(w * u - 2, (h / 8) * seg, 4, h / 8); } }
+      for (const u of [0.035, 0.965]) { for (let seg = 0; seg < 8; seg++) { if (r() < 0.12) continue; x.fillStyle = `rgba(236,234,224,${0.78 + r() * 0.2})`; x.fillRect(w * u - 3, (h / 8) * seg, 6, h / 8); } }
       // centre dashes
-      for (let i = 0; i < 4; i++) { if (r() < 0.12) continue; x.fillStyle = `rgba(238,196,40,${0.5 + r() * 0.25})`; x.fillRect(w * 0.5 - 2, i * (h / 4) + 4, 4, h / 4 - 16); }
+      for (let i = 0; i < 4; i++) { if (r() < 0.08) continue; x.fillStyle = `rgba(245,203,48,${0.82 + r() * 0.16})`; x.fillRect(w * 0.5 - 3, i * (h / 4) + 4, 6, h / 4 - 16); }
       // scuffs over the paint
-      for (let i = 0; i < 20; i++) { x.fillStyle = `rgba(${50 + r() * 18},${50 + r() * 18},${52 + r() * 18},${0.25 + r() * 0.4})`; x.fillRect(w * (0.18 + r() * 0.64), r() * h, 5 + r() * 30, 4 + r() * 22); }
+      for (let i = 0; i < 14; i++) { x.fillStyle = `rgba(${50 + r() * 18},${50 + r() * 18},${52 + r() * 18},${0.12 + r() * 0.2})`; x.fillRect(w * (0.18 + r() * 0.64), r() * h, 5 + r() * 26, 4 + r() * 18); }
     } else {
       x.fillStyle = 'rgba(180,170,150,0.18)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h);
     }
