@@ -506,14 +506,16 @@ export class World {
           shopQuads++;
 
           const awR = r();
-          if (AWNINGS && awR < 0.5) {
+          if (AWNINGS && awR < 0.8) {
             const ac = new THREE.Color(this.shop.awn[cell % this.shop.awn.length]);
-            const t0 = 0.04, t1 = 0.96, dep = 0.8 + r() * 0.35, yTop = gh + 0.45, yOut = yTop - 0.35;
+            const t0 = 0.03, t1 = 0.97, dep = 0.16, yTop = gh + 0.5, yBot = yTop - 0.42;
             const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
             const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
-            const cc = [ac.r * 0.85, ac.g * 0.85, ac.b * 0.85];
-            dq([Ax, yTop, Az], [Bx, yTop, Bz], [Bx + nx * dep, yOut, Bz + nz * dep], [Ax + nx * dep, yOut, Az + nz * dep], cc);
-            dq([Ax + nx * dep, yOut, Az + nz * dep], [Bx + nx * dep, yOut, Bz + nz * dep], [Bx + nx * dep, yOut - 0.3, Bz + nz * dep], [Ax + nx * dep, yOut - 0.3, Az + nz * dep], cc);
+            const cc = [ac.r * 0.92, ac.g * 0.92, ac.b * 0.92];
+            // canopy edge only: one vertical stripe of colour off the shopfront. A
+            // full awning surface reads as a flat board from the chase camera, and
+            // this costs a single quad.
+            dq([Ax + nx * dep, yTop, Az + nz * dep], [Bx + nx * dep, yTop, Bz + nz * dep], [Bx + nx * dep, yBot, Bz + nz * dep], [Ax + nx * dep, yBot, Az + nz * dep], cc);
           }
 
           if (detail && floors >= 3 && r() < 0.55) {
