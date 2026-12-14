@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-08 13:41 v39';
+const BUILD = '2026-12-14 07:30 v40';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -79,7 +79,7 @@ const envStudio = envFrom((x, w, h) => {
   x.fillStyle = '#ffd9a0'; x.fillRect(230, 100, 30, 80); x.fillStyle = '#9ab8ff'; x.fillRect(440, 90, 26, 90); x.fillRect(10, 100, 24, 70);
 });
 const envOut = {
-  day: envFrom((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5b9be0'); g.addColorStop(0.5, '#e8f1fa'); g.addColorStop(0.52, '#8c7d62'); g.addColorStop(1, '#3a3126'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff6d8'; x.beginPath(); x.arc(160, 60, 22, 0, 7); x.fill(); }),
+  day: envFrom((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5b9be0'); g.addColorStop(0.5, '#e8f1fa'); g.addColorStop(0.52, '#8b8880'); g.addColorStop(1, '#3b3a36'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#fff6d8'; x.beginPath(); x.arc(160, 60, 22, 0, 7); x.fill(); }),
   evening: envFrom((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#3a4f8f'); g.addColorStop(0.5, '#ffb070'); g.addColorStop(0.52, '#5a4438'); g.addColorStop(1, '#241a16'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd090'; x.beginPath(); x.arc(150, 112, 26, 0, 7); x.fill(); }),
   night: envFrom((x, w, h) => { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#060c20'); g.addColorStop(0.5, '#1c2a4a'); g.addColorStop(0.52, '#0c0e14'); g.addColorStop(1, '#050608'); x.fillStyle = g; x.fillRect(0, 0, w, h); x.fillStyle = '#dfe8ff'; x.beginPath(); x.arc(380, 50, 12, 0, 7); x.fill(); x.fillStyle = '#ffcf8a'; for (let i = 0; i < 24; i++) x.fillRect(i * 22 + 4, 126, 6, 4); }),
 };

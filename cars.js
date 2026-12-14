@@ -20,7 +20,7 @@ export const COLORS = ['#d93a2f', '#2f7fd9', '#f4f4f1', '#1c1c1f', '#f2b705', '#
 
 // Per-body shape parameters (z measured from car centre, y from ground).
 const SHAPES = {
-  sedan:  { g: 0.2,  belt: 0.94, trunk: 1.02, hood: 0.88, roof: 1.46, zB: -1.0,  zRB: -0.72, zRF: 0.28, zF: 0.88, noseLow: 0.52, wheel: 0.34, rim: 0.5, round: 0.05 },
+  sedan:  { g: 0.2,  belt: 0.96, trunk: 0.99, hood: 0.88, roof: 1.4, zB: -1.15, zRB: -0.86, zRF: 0.3, zF: 0.9, noseLow: 0.52, wheel: 0.34, rim: 0.5, round: 0.05 },
   hatch:  { g: 0.2,  belt: 0.9,  trunk: 1.22, hood: 0.86, roof: 1.5,  zB: -0.95, zRB: -0.85, zRF: 0.15, zF: 0.72, noseLow: 0.5,  wheel: 0.32, rim: 0.46, round: 0.06 },
   microbus: { g: 0.3, belt: 1.02, trunk: 2.0, hood: 1.06, roof: 2.15, zB: -2.5, zRB: -2.45, zRF: 1.05, zF: 1.55, noseLow: 0.66, wheel: 0.36, rim: 0.52, round: 0.07 },
   van:    { g: 0.28, belt: 1.05, trunk: 1.9,  hood: 1.0,  roof: 2.1,  zB: -2.45, zRB: -2.42, zRF: 1.0, zF: 1.5,  noseLow: 0.62, wheel: 0.35, rim: 0.5, round: 0.08 },
@@ -77,14 +77,31 @@ export function buildCar(def, colorHex, lod) {
   const root = new THREE.Group();
   const body = new THREE.Group(); root.add(body);
   const interior = new THREE.Group(); interior.visible = false; root.add(interior);
+  // Contact shadow: the sun's shadow alone leaves the car looking like it hovers
+  // once the camera is 8 m back. Two triangles of soft darkness fix the grounding.
+  {
+    const tex = M('contact', () => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const x = c.getContext('2d');
+      x.save(); x.translate(64, 64); x.scale(1, 1.35);
+      const g2 = x.createRadialGradient(0, 0, 4, 0, 0, 60);
+      g2.addColorStop(0, 'rgba(255,255,255,0.92)'); g2.addColorStop(0.55, 'rgba(255,255,255,0.5)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = g2; x.beginPath(); x.arc(0, 0, 60, 0, 7); x.fill(); x.restore();
+      const t = new THREE.CanvasTexture(c); return t;
+    });
+    const contact = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, L * 1.16), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
+    contact.rotation.x = -Math.PI / 2; contact.position.y = 0.04; contact.renderOrder = 2; contact.frustumCulled = false;
+    root.add(contact);
+  }
 
-  const paint = new THREE.MeshPhysicalMaterial({ color: colorHex || def.color, metalness: 0.42, roughness: 0.34, clearcoat: 0.85, clearcoatRoughness: 0.06, envMapIntensity: 0.8 });
-  const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0.9, roughness: 0.06, envMapIntensity: 1.6, transparent: true, opacity: 0.88 }));
+  const paint = new THREE.MeshPhysicalMaterial({ color: colorHex || def.color, metalness: 0.06, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.42 });
+  const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x2b3a4a, metalness: 0.55, roughness: 0.09, envMapIntensity: 2.2, transparent: true, opacity: 0.86 }));
   const dark = M('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.3 }));
   const chrome = M('chrome', () => new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.15, metalness: 1, envMapIntensity: 1.4 }));
+  const smoke = M('smoke', () => new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35, metalness: 0.6, envMapIntensity: 0.9 }));
   const tire = M('tire', () => new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.9 }));
   const head = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c8, emissiveIntensity: 0.4, roughness: 0.2 });
-  const tail = new THREE.MeshStandardMaterial({ color: 0xb3121c, emissive: 0xff2028, emissiveIntensity: 0.55, roughness: 0.28 });
+  const tail = new THREE.MeshStandardMaterial({ color: 0x8c0d16, emissive: 0xd81620, emissiveIntensity: 0.3, roughness: 0.24, metalness: 0.1 });
   const rev = new THREE.MeshStandardMaterial({ color: 0xdddddd, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.3 });
 
   // Hull (below the beltline): side profile extruded across the width.
@@ -95,8 +112,9 @@ export function buildCar(def, colorHex, lod) {
     [nz - 0.04, S.noseLow + 0.06], [nz, g + 0.28], [nz - 0.14, g],
   ];
   if (!lod) {
-    // rake the boot lid instead of a full-height flat rear wall
-    hull[2] = [-nz + 0.20, g + 0.58]; hull[3] = [-nz + 0.44, S.trunk - 0.01];
+    // a small kick-up at the tail instead of the old 0.4 m stub, which left the
+    // lamps floating above the rear panel
+    hull[2] = [-nz + 0.02, g + 0.52]; hull[3] = [-nz + 0.06, S.trunk - 0.02];
   }
   if (S.bed) {
     // pickup: lower rear deck for the bed
@@ -113,15 +131,15 @@ export function buildCar(def, colorHex, lod) {
     for (let i = 0; i < pa.count; i++) { const t = Math.min(1, Math.max(0, (pa.getY(i) - y0) / (y1 - y0))); pa.setX(i, pa.getX(i) * (1 - 0.22 * t)); }
     pa.needsUpdate = true; cabin.geometry.computeVertexNormals();
   }
-  const roof = extrude([[z(S.zRB) - 0.04, S.roof - 0.1], [z(S.zRB) - 0.02, S.roof + 0.0], [z(S.zRF) + 0.03, S.roof + 0.0], [z(S.zRF) + 0.06, S.roof - 0.1]], W * 0.82, 0, paint, 0.03);
-  if (!lod) roof.scale.x = 0.84;
+  const roof = extrude([[z(S.zRB) - 0.04, S.roof - 0.1], [z(S.zRB) - 0.02, S.roof + 0.0], [z(S.zRF) + 0.03, S.roof + 0.0], [z(S.zRF) + 0.06, S.roof - 0.1]], W * 0.86, 0, paint, 0.03);
+  if (!lod) roof.scale.x = 0.9;
   body.add(roof);
   // body-colour B pillar and window-line trim
   const zc = (z(S.zRB) + z(S.zRF)) / 2;
   const pill = box(W * (lod ? 0.875 : 0.79), S.roof - bl - 0.1, 0.07, paint, 0, (S.roof + bl) / 2 - 0.05, zc - 0.05);
   pill.scale.x = 0.99; body.add(pill);
-  // glass slightly inset so pillar reads; also side trim
-  body.add(box(W * 0.88, 0.03, (z(S.zF) - z(S.zB)) * 0.9, chrome, 0, bl + 0.01, (z(S.zF) + z(S.zB)) / 2));
+  // window sill trim only along the doors, not a bright strip the length of the car
+  if (!lod) for (const sd of [-1, 1]) body.add(box(0.02, 0.022, (z(S.zF) - z(S.zB)) * 0.86, chrome, sd * W * 0.435, bl + 0.012, (z(S.zF) + z(S.zB)) / 2));
 
   if (S.bed) {
     const bedZ0 = -nz, bedZ1 = z(S.zB) - 0.05;
@@ -132,6 +150,11 @@ export function buildCar(def, colorHex, lod) {
     body.add(box(W * 0.9, 0.04, bedZ1 - bedZ0, dark, 0, S.belt + 0.03, (bedZ0 + bedZ1) / 2));
   }
 
+  // Rocker shadow line under the doors, so the flank has a waist instead of
+  // running as one flat wall down to the road
+  if (!S.bed) {
+    body.add(box(W * 0.94, 0.16, (z(S.zF) - z(S.zB)) * 1.02, dark, 0, g + 0.02, (z(S.zF) + z(S.zB)) / 2 - 0.05));
+  }
   // Door shut lines
   if (!lod) for (const sd of [-1, 1]) {
     body.add(box(0.012, bl - g - 0.2, 0.012, dark, sd * (W / 2 + 0.005), (bl + g) / 2 + 0.05, zc - 0.05));
@@ -142,42 +165,56 @@ export function buildCar(def, colorHex, lod) {
     const mir = box(0.1, 0.1, 0.16, paint, sd * (W / 2 + 0.07), bl + 0.12, z(S.zF) - 0.18); body.add(mir);
   }
 
-  // Front / rear details
-  const fz = nz;
-  if (!lod) body.add(box(W * 0.5, 0.17, 0.05, dark, 0, S.noseLow + 0.13, fz - 0.01)); // grille
-  body.add(box(W * 0.5, 0.012, 0.055, chrome, 0, S.noseLow + 0.22, fz - 0.005));
-  body.add(box(W * 0.86, 0.12, 0.08, dark, 0, g + 0.2, fz - 0.03)); // lower intake
+  // Front / rear details, anchored on the hull's real faces. The old code placed
+  // them at -nz +- 0.03, which is inside the beveled shell, so the plate and lamps
+  // were partly buried and only their edges showed.
+  const bbH = hullMesh.geometry.boundingBox || (hullMesh.geometry.computeBoundingBox(), hullMesh.geometry.boundingBox);
+  const RZ = bbH.min.z, FZ = bbH.max.z;
+  const fbox = (w, h, d, mat, x, y) => { const m = box(w, h, d, mat, x, y, FZ + d / 2 - 0.022); body.add(m); return m; };
+  const rbox = (w, h, d, mat, x, y) => { const m = box(w, h, d, mat, x, y, RZ - d / 2 + 0.022); body.add(m); return m; };
+  if (!lod) fbox(W * 0.5, 0.17, 0.06, dark, 0, S.noseLow + 0.13);            // grille
+  fbox(W * 0.5, 0.014, 0.06, chrome, 0, S.noseLow + 0.22);
+  fbox(W * 0.86, 0.13, 0.08, dark, 0, g + 0.2);                              // lower intake
   const hlW = def.body === 'super' ? 0.34 : 0.26;
+  const pas = def.body === 'sedan' || def.body === 'hatch' || def.body === 'sport' || def.body === 'coupe' || def.body === 'super';
   for (const sd of [-1, 1]) {
-    const hl = box(hlW, 0.1, 0.06, head, sd * (W / 2 - hlW / 2 - 0.08), S.noseLow + 0.18, fz - 0.015);
-    body.add(hl);
-    const tl = box(def.body === 'sedan' || def.body === 'hatch' ? 0.34 : 0.4, 0.12, 0.05, tail, sd * (W / 2 - 0.25), S.belt - 0.02 + (S.bed ? 0.05 : 0), -nz + 0.01);
-    body.add(tl);
-    const rl = box(0.1, 0.05, 0.04, rev, sd * (W / 2 - 0.55), S.belt - 0.12, -nz + 0.005); body.add(rl);
+    fbox(hlW, 0.11, 0.07, head, sd * (W / 2 - hlW / 2 - 0.1), S.noseLow + 0.18);
+    if (!pas) {
+      rbox(0.4, 0.12, 0.06, tail, sd * (W / 2 - 0.25), S.belt - 0.02 + (S.bed ? 0.05 : 0));
+      rbox(0.1, 0.05, 0.055, rev, sd * (W / 2 - 0.55), S.belt - 0.12);
+    }
   }
-  if (def.body === 'sedan' || def.body === 'hatch' || def.body === 'sport' || def.body === 'coupe' || def.body === 'super') {
-    body.add(box(W * 0.62, 0.035, 0.05, tail, 0, S.belt + 0.02, -nz + 0.015)); // rear light bar
-    body.add(box(W * 0.7, 0.02, 0.05, chrome, 0, S.belt - 0.07, -nz + 0.012));
+  if (pas) {
+    // Rear cluster: two lens blocks at the corners, body colour between them, a
+    // chrome strip above. One long glowing bar read as a sticker at chase distance.
+    const ly = S.belt - 0.14;
+    for (const sd of [-1, 1]) {
+      rbox(W * 0.31, 0.14, 0.055, tail, sd * W * 0.295, ly);
+      rbox(W * 0.1, 0.06, 0.06, rev, sd * W * 0.13, ly - 0.01);
+    }
+    rbox(W * 0.34, 0.016, 0.05, chrome, 0, ly + 0.085);
   }
-  // rear bumper & plate: a body-colour bar over a dark valance, so the tail has a waist
-  body.add(box(W * 0.95, 0.19, 0.06, paint, 0, g + 0.34, -nz + 0.018));
-  body.add(box(W * 0.9, 0.12, 0.08, dark, 0, g + 0.2, -nz + 0.03));
-  // rear end depth: the back of the car is what he looks at all game, so it gets a valance,
-  // two pipes and a boot seam instead of one flat painted wall
+  // rear bumper: a body-colour bar over a dark valance, so the tail has a waist
+  rbox(W * 0.94, 0.16, 0.08, paint, 0, g + 0.4);
+  rbox(W * 0.88, 0.16, 0.09, dark, 0, g + 0.19);
   if (!lod) {
-    body.add(box(W * 0.88, 0.2, 0.05, dark, 0, g + 0.09, -nz + 0.015));
-    const pipeG = new THREE.CylinderGeometry(0.055, 0.055, 0.15, 12); pipeG.rotateX(Math.PI / 2);
+    const pipeG = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12); pipeG.rotateX(Math.PI / 2);
     for (const sd of [-1, 1]) {
       const ex = new THREE.Mesh(pipeG, chrome); ex.castShadow = false;
-      ex.position.set(sd * W * 0.27, g + 0.11, -nz - 0.025); body.add(ex);
+      ex.position.set(sd * W * 0.27, g + 0.11, RZ - 0.04); body.add(ex);
     }
-    if (!S.bed) body.add(box(W * 0.86, 0.014, 0.014, dark, 0, S.trunk + 0.006, z(S.zB) + 0.05));
+    if (!S.bed) {
+      body.add(box(W * 0.86, 0.014, 0.014, dark, 0, S.trunk + 0.006, z(S.zB) + 0.05));
+      const lip = box(W * 0.78, 0.03, 0.09, paint, 0, S.trunk + 0.015, RZ + 0.1); lip.rotation.x = 0.1; body.add(lip);
+    }
     // roof antenna, the little silhouette detail that reads at distance
     const ant = box(0.02, 0.22, 0.02, dark, 0, S.roof + 0.11, z(S.zRB) + 0.18); ant.rotation.x = -0.22; body.add(ant);
   }
   const plateM = plateTexture();
-  if (!lod) { const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), plateM); pf.position.set(0, g + 0.2, fz + 0.012); body.add(pf);
-  const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.23), plateM); pr.position.set(0, g + 0.42, -nz - 0.03); pr.rotation.y = Math.PI; body.add(pr); }
+  if (!lod) {
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), plateM); pf.position.set(0, g + 0.2, FZ + 0.05); body.add(pf);
+    const pr = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), plateM); pr.position.set(0, g + 0.52, RZ - 0.06); pr.rotation.y = Math.PI; body.add(pr);
+  }
 
   if (S.spoiler && !S.wing) {
     body.add(box(W * 0.8, 0.04, 0.22, paint, 0, S.trunk + 0.16, -nz + 0.2));
@@ -209,15 +246,16 @@ export function buildCar(def, colorHex, lod) {
   }
 
   // Wheels
-  const wr = S.wheel, ww = 0.26;
+  const wr = S.wheel, ww = 0.27;
   const wheels = [];
   const wz = L * 0.31, track = W / 2 - 0.12;
   const tireGeo = new THREE.CylinderGeometry(wr, wr, ww, 28); tireGeo.rotateZ(Math.PI / 2);
   const treadGeo = new THREE.TorusGeometry(wr - 0.03, 0.05, 8, 28); treadGeo.rotateY(Math.PI / 2);
-  const rimGeo = new THREE.CylinderGeometry(wr * S.rim * 1.55, wr * S.rim * 1.55, ww + 0.02, 24); rimGeo.rotateZ(Math.PI / 2);
-  const spokeGeo = new THREE.BoxGeometry(ww + 0.03, wr * 1.05, 0.045);
+  const rimGeo = new THREE.CylinderGeometry(wr * S.rim * 1.3, wr * S.rim * 1.3, ww + 0.02, 24); rimGeo.rotateZ(Math.PI / 2);
+  const spokeGeo = new THREE.BoxGeometry(ww + 0.03, wr * 0.86, 0.05);
   const archGeo = new THREE.CylinderGeometry(wr + 0.1, wr + 0.1, 0.012, 20); archGeo.rotateZ(Math.PI / 2);
-  const rimMat = M('rim', () => new THREE.MeshStandardMaterial({ color: 0xc9ced6, roughness: 0.2, metalness: 1, envMapIntensity: 1.3 }));
+  const rimMat = M('rim', () => new THREE.MeshStandardMaterial({ color: 0x7d848e, roughness: 0.4, metalness: 0.75, envMapIntensity: 0.7 }));
+  const hubMat = M('hub', () => new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.62, metalness: 0.4 }));
   const discMat = M('disc', () => new THREE.MeshStandardMaterial({ color: 0x555a60, roughness: 0.4, metalness: 0.9 }));
   for (const [sx2, sz2] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
     const piv = new THREE.Group(); piv.position.set(sx2 * track, wr, sz2 * wz);
@@ -225,6 +263,7 @@ export function buildCar(def, colorHex, lod) {
     const t = new THREE.Mesh(tireGeo, tire); t.castShadow = true; spin.add(t);
     spin.add(new THREE.Mesh(treadGeo, tire));
     const rim = new THREE.Mesh(rimGeo, rimMat); rim.position.x = sx2 * 0.01; spin.add(rim);
+    const well = new THREE.Mesh(new THREE.CylinderGeometry(wr * S.rim * 1.28, wr * S.rim * 1.28, 0.02, 20).rotateZ(Math.PI / 2), hubMat); well.position.x = sx2 * 0.055; spin.add(well);
     if (!lod) { const disc = new THREE.Mesh(new THREE.CylinderGeometry(wr * 0.36, wr * 0.36, ww + 0.03, 14).rotateZ(Math.PI / 2), discMat); spin.add(disc);
     for (let i = 0; i < 5; i++) { const sp = new THREE.Mesh(spokeGeo, rimMat); sp.rotation.x = (i / 5) * Math.PI; spin.add(sp); } }
     const arch = new THREE.Mesh(archGeo, dark); arch.position.x = sx2 * 0.121; piv.add(arch);
@@ -236,7 +275,7 @@ export function buildCar(def, colorHex, lod) {
   if (!lod) {
     const archMat = M('arch', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.85, metalness: 0.15 }));
     for (const w of wheels) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(S.wheel + 0.07, 0.055, 6, 10, Math.PI), archMat);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(S.wheel + 0.085, 0.038, 6, 12, Math.PI), archMat);
       arch.rotation.y = Math.PI / 2;
       arch.position.set(w.piv.position.x * 1.01, w.piv.position.y + 0.01, w.piv.position.z);
       arch.castShadow = false; arch.receiveShadow = false; body.add(arch);
