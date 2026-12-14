@@ -91,11 +91,11 @@ export function buildCar(def, colorHex, lod) {
     });
     const contact = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.5, L * 1.16), new THREE.MeshBasicMaterial({ map: tex, color: 0x000000, transparent: true, opacity: 0.62, depthWrite: false }));
     contact.rotation.x = -Math.PI / 2; contact.position.y = 0.04; contact.renderOrder = 2; contact.frustumCulled = false;
-    root.add(contact);
+    if (!lod) root.add(contact);
   }
 
-  const paint = new THREE.MeshPhysicalMaterial({ color: colorHex || def.color, metalness: 0.06, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.42 });
-  const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x2b3a4a, metalness: 0.55, roughness: 0.09, envMapIntensity: 2.2, transparent: true, opacity: 0.86 }));
+  const paint = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(colorHex || def.color).multiplyScalar(0.86), metalness: 0.06, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.42 });
+  const glass = M('glass', () => new THREE.MeshPhysicalMaterial({ color: 0x243040, metalness: 0.55, roughness: 0.1, envMapIntensity: 1.15, transparent: true, opacity: 0.86 }));
   const dark = M('dark', () => new THREE.MeshStandardMaterial({ color: 0x0c0d0f, roughness: 0.7, metalness: 0.3 }));
   const chrome = M('chrome', () => new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.15, metalness: 1, envMapIntensity: 1.4 }));
   const smoke = M('smoke', () => new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.35, metalness: 0.6, envMapIntensity: 0.9 }));
@@ -184,7 +184,7 @@ export function buildCar(def, colorHex, lod) {
       rbox(0.1, 0.05, 0.055, rev, sd * (W / 2 - 0.55), S.belt - 0.12);
     }
   }
-  if (pas) {
+  if (pas && !lod) {
     // Rear cluster: two lens blocks at the corners, body colour between them, a
     // chrome strip above. One long glowing bar read as a sticker at chase distance.
     const ly = S.belt - 0.14;
@@ -192,11 +192,14 @@ export function buildCar(def, colorHex, lod) {
       rbox(W * 0.31, 0.14, 0.055, tail, sd * W * 0.295, ly);
       rbox(W * 0.1, 0.06, 0.06, rev, sd * W * 0.13, ly - 0.01);
     }
-    rbox(W * 0.34, 0.016, 0.05, chrome, 0, ly + 0.085);
+  } else if (pas) {
+    for (const sd of [-1, 1]) rbox(W * 0.3, 0.12, 0.05, tail, sd * W * 0.3, S.belt - 0.14);
   }
-  // rear bumper: a body-colour bar over a dark valance, so the tail has a waist
-  rbox(W * 0.94, 0.16, 0.08, paint, 0, g + 0.4);
-  rbox(W * 0.88, 0.16, 0.09, dark, 0, g + 0.19);
+  if (!lod) {
+    // rear bumper: a body-colour bar over a dark valance, so the tail has a waist
+    rbox(W * 0.94, 0.16, 0.08, paint, 0, g + 0.4);
+    rbox(W * 0.88, 0.16, 0.09, dark, 0, g + 0.19);
+  }
   if (!lod) {
     const pipeG = new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12); pipeG.rotateX(Math.PI / 2);
     for (const sd of [-1, 1]) {
