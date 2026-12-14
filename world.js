@@ -487,7 +487,7 @@ export class World {
         // ground-floor shopfront if this side faces a road
         const mx = (a[0] + b[0]) / 2 + nx * 3.2, mz = (a[1] + b[1]) / 2 + nz * 3.2;
         const ri = this.roadAt(mx, mz);
-        if (ri.d < 18 && h > 3.4 && len > 4 && shopFaces < 1) {
+        if (ri.d < 22 && h > 3.4 && len > 3.2 && shopFaces < 2) {
           shopFaces++;
           const fcx = (a[0] + b[0]) / 2 - cx, fcz = (a[1] + b[1]) / 2 - cz; const fl = Math.hypot(fcx, fcz) || 1;
           const gh = 3.5, ox = (fcx / fl) * 0.06, oz = (fcz / fl) * 0.06;
@@ -506,9 +506,9 @@ export class World {
           shopQuads++;
 
           const awR = r();
-          if (AWNINGS && awR < 0.72) {
+          if (AWNINGS && awR < 0.5) {
             const ac = new THREE.Color(this.shop.awn[cell % this.shop.awn.length]);
-            const t0 = 0.03, t1 = 0.97, dep = 1.15 + r() * 0.5, yTop = gh + 0.55, yOut = yTop - 0.45;
+            const t0 = 0.04, t1 = 0.96, dep = 0.8 + r() * 0.35, yTop = gh + 0.45, yOut = yTop - 0.35;
             const Ax = a[0] + (b[0] - a[0]) * t0, Az = a[1] + (b[1] - a[1]) * t0;
             const Bx = a[0] + (b[0] - a[0]) * t1, Bz = a[1] + (b[1] - a[1]) * t1;
             const cc = [ac.r * 0.85, ac.g * 0.85, ac.b * 0.85];
