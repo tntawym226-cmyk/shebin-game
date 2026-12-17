@@ -1,5 +1,5 @@
 /* Shebin El Kom driving game v3 - offline cache */
-const CACHE = 'shebin-game-202612180002-v49';
+const CACHE = 'shebin-game-202612180012-v50';
 const ASSETS = [
   './', './index.html', './app.js', './cars.js', './world.js', './app.css', './three.module.min.js', './map.json',
   './manifest.webmanifest',

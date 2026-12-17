@@ -20,6 +20,21 @@
   <a href="https://github.com/tntawym226-cmyk/tntawym226-cmyk.github.io/releases/latest/download/shebin-game-windows.exe" download="shebin-game-windows.exe">⬇ ويندوز</a>
   <a href="https://tntawym226-cmyk.github.io/downloads/shebin-game.apk" download="shebin-game.apk">⬇ أندرويد</a>
 </div>
+<script>
+  // The download row belongs to the loading screen. Hide it the moment the game
+  // takes over, so it never sits on top of the menu's brand.
+  (function () {
+    function arm() {
+      var ld = document.getElementById('loading'), bar = document.getElementById('dlbar');
+      if (!ld || !bar || !window.MutationObserver) return;
+      function sync() { if (ld.classList.contains('off')) bar.classList.add('hide'); }
+      new MutationObserver(sync).observe(ld, { attributes: true, attributeFilter: ['class'] });
+      sync();
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arm, { once: true });
+    else arm();
+  })();
+</script>
 <canvas id="gl"></canvas>
 <canvas id="cock"></canvas>
 
