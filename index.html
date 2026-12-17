@@ -176,11 +176,6 @@
         setInterval(function(){ r.update().catch(function(){}); }, 60000);
         document.addEventListener('visibilitychange', function(){ if (!document.hidden) r.update().catch(function(){}); });
       }).catch(function (e) { console.warn('SW registration failed', e && e.message); });
-      var swReloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', function () {
-        if (swReloaded) return; swReloaded = true;
-        location.reload();
-      });
     });
   }
 </script>
