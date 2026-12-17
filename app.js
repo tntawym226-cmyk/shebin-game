@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-18 00:12 v50';
+const BUILD = '2026-12-18 00:22 v51';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -383,18 +383,22 @@ function phaseNow() { if (opt.time !== 'auto') return opt.time; const h = new Da
 async function startGame() {
   initAudio(); $('startBtn').disabled = true; $('startBtn').textContent = 'بنجهّز الشوارع...';
   const slowWarn = setTimeout(() => { if (state !== 'drive') loadingStep('الجهاز بطيء شوية... لسه بنجهّز المدينة', 40); }, 15000);
-  try { if (!worldReady) { $('loading').classList.remove('off'); loadingStep('بنبني شوارع شبين الكوم من خريطة حقيقية...', 40); await new Promise((r) => setTimeout(r, 40)); await ensureWorld(); } } catch (e) { console.error(e); toast('حصلت مشكلة في تحميل الخريطة'); $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; $('loading').classList.add('off'); return; }
+  try { if (!worldReady) { $('loading').classList.remove('off'); $('loading').classList.add('busy'); loadingStep('بنبني شوارع شبين الكوم من خريطة حقيقية...', 40); await new Promise((r) => setTimeout(r, 40)); await ensureWorld(); } } catch (e) { console.error(e); toast('حصلت مشكلة في تحميل الخريطة'); $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; $('loading').classList.remove('busy'); $('loading').classList.add('off'); return; }
   buildPlayer(); const ph = phaseNow(); const PH = world.setTime(ph);
   scene.environment = envOut[ph]; scene.fog.color.set(PH.fog); scene.fog.near = ph === 'day' ? 95 : 55; scene.fog.far = opt.weather === 'rain' ? 440 : (ph === 'day' ? 1300 : 980); renderer.toneMappingExposure = PH.exp;
   if (car) { car.userData.paint.envMapIntensity = ph === 'night' ? 1.45 : 0.62; car.userData.paint.needsUpdate = true; }
   world.setWet(opt.weather === 'rain'); rain.visible = opt.weather === 'rain'; if (rain.visible) scene.fog.color.lerp(new THREE.Color(0x707a86), 0.55);
   resetCar(false); P.fuel = cdef.tank; P.nitro = 1; P.odoAcc = 0; P.hp = 100; P.dead = false; P.driftT = 0; lastTok = save.tokens; updateDmgVisual(); camMode = opt.cam; applyCamMode();
   clearRace(); if (opt.mode === 'race') setupRace(); buildTraffic();
-  if (!roadGraph) { try { loadingStep('بنحسب شوارع المدينة والوصلات...', 96); buildRoadGraph(); } catch (e) { roadGraph = null; } }
+  if (!roadGraph) { try { $('loading').classList.add('busy'); loadingStep('بنحسب شوارع المدينة والوصلات...', 96);
+  // let the browser actually paint the moving stripe before the long synchronous
+  // build takes the thread: otherwise the class is set and never drawn.
+  await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 120)));
+  buildRoadGraph(); } catch (e) { roadGraph = null; } finally { $('loading').classList.remove('busy'); } }
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
-  clearTimeout(slowWarn); $('loading').classList.add('off'); state = 'drive'; document.body.classList.add('driving'); qApply(); resize(); setPhoto(false); guardPush();
+  clearTimeout(slowWarn); $('loading').classList.remove('busy'); $('loading').classList.add('off'); state = 'drive'; document.body.classList.add('driving'); qApply(); resize(); setPhoto(false); guardPush();
   $('tiltBtn').textContent = 'إمالة الموبايل: ' + (opt.tilt === '1' ? 'شغالة' : 'مقفولة'); setTilt(opt.tilt === '1');
   toast(opt.mode === 'race' ? 'سباق النقاط: روح لكل علامة دهبية بالترتيب' : 'جولة حرة في شبين الكوم', 2600);
   $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; radioSet(radio.st);
