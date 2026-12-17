@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-14 07:44 v44';
+const BUILD = '2026-12-17 20:52 v46';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -382,6 +382,7 @@ function toast(t, ms = 2200) { const e = $('toast'); e.textContent = t; e.classL
 function phaseNow() { if (opt.time !== 'auto') return opt.time; const h = new Date().getHours(); return h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'evening' : 'night'; }
 async function startGame() {
   initAudio(); $('startBtn').disabled = true; $('startBtn').textContent = 'بنجهّز الشوارع...';
+  const slowWarn = setTimeout(() => { if (state !== 'drive') loadingStep('الجهاز بطيء شوية... لسه بنجهّز المدينة', 40); }, 15000);
   try { if (!worldReady) { $('loading').classList.remove('off'); loadingStep('بنبني شوارع شبين الكوم من خريطة حقيقية...', 40); await new Promise((r) => setTimeout(r, 40)); await ensureWorld(); } } catch (e) { console.error(e); toast('حصلت مشكلة في تحميل الخريطة'); $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; $('loading').classList.add('off'); return; }
   buildPlayer(); const ph = phaseNow(); const PH = world.setTime(ph);
   scene.environment = envOut[ph]; scene.fog.color.set(PH.fog); scene.fog.near = ph === 'day' ? 95 : 55; scene.fog.far = opt.weather === 'rain' ? 440 : (ph === 'day' ? 1300 : 980); renderer.toneMappingExposure = PH.exp;
@@ -393,7 +394,7 @@ async function startGame() {
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
-  $('loading').classList.add('off'); state = 'drive'; qApply(); resize(); setPhoto(false); guardPush();
+  clearTimeout(slowWarn); $('loading').classList.add('off'); state = 'drive'; qApply(); resize(); setPhoto(false); guardPush();
   $('tiltBtn').textContent = 'إمالة الموبايل: ' + (opt.tilt === '1' ? 'شغالة' : 'مقفولة'); setTilt(opt.tilt === '1');
   toast(opt.mode === 'race' ? 'سباق النقاط: روح لكل علامة دهبية بالترتيب' : 'جولة حرة في شبين الكوم', 2600);
   $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; radioSet(radio.st);
@@ -1156,6 +1157,11 @@ function updateWayNav() {
 let roadGraph = null, routePath = null, routeAt = 0, routeFrom = null;
 function buildRoadGraph() {
   const t0 = performance.now();
+  // The junction passes below are the only synchronous work long enough to freeze
+  // the loading screen. They are an improvement to routing, not a requirement:
+  // once the budget is spent we keep the plain road graph and start the game.
+  const BUDGET = 2200;
+  let budgetHit = false, ops = 0;
   const nodes = new Map(), segs = [], ends = [];
   const kOf = (x, z) => Math.round(x / 2) * 100003 + Math.round(z / 2);
   const node = (x, z) => { const k = kOf(x, z); let n = nodes.get(k); if (!n) { n = { x, z, adj: [] }; nodes.set(k, n); } return n; };
@@ -1189,9 +1195,10 @@ function buildRoadGraph() {
     return { x: x1 + (x2 - x1) * t, z: z1 + (z2 - z1) * t };
   };
   const done = new Set();
-  for (const list of grid.values()) {
+  outer: for (const list of grid.values()) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const A = list[i], B = list[j]; if (A.poly === B.poly) continue;
+      if (((++ops) & 1023) === 0 && performance.now() - t0 > BUDGET) { budgetHit = true; break outer; }
       const pk = A.id < B.id ? A.id * 100003 + B.id : B.id * 100003 + A.id;
       if (done.has(pk)) continue; done.add(pk);
       const ix = segX(A, B); if (!ix) continue;
@@ -1201,12 +1208,14 @@ function buildRoadGraph() {
     }
   }
   // T junctions: a road that ends just short of another road's centreline joins it
-  for (const e of ends) {
+  if (!budgetHit) for (const e of ends) {
+    if (budgetHit) break;
     const en = node(e[0], e[1]); const gx = Math.round(e[0] / CS), gz = Math.round(e[1] / CS);
     let best = null, bd = 15;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const l = grid.get(cellK(gx + i, gz + j)); if (!l) continue;
       for (const sg of l) {
+        if (((++ops) & 255) === 0 && performance.now() - t0 > BUDGET) { budgetHit = true; break; }
         if (sg.poly === e[2]) continue;
         const ax = sg.a.x, az = sg.a.z, bx = sg.b.x, bz = sg.b.z;
         const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
@@ -1225,7 +1234,8 @@ function buildRoadGraph() {
   // roads that stop just short of each other still join
   const eGrid = new Map();
   for (const e of ends) { const k = cellK(Math.round(e[0] / CS), Math.round(e[1] / CS)); let l = eGrid.get(k); if (!l) { l = []; eGrid.set(k, l); } l.push(e); }
-  for (const e of ends) {
+  if (!budgetHit) for (const e of ends) {
+    if (budgetHit) break;
     const en = node(e[0], e[1]); const gx = Math.round(e[0] / CS), gz = Math.round(e[1] / CS);
     let made = 0;
     for (let i = -1; i <= 1 && made < 2; i++) for (let j = -1; j <= 1 && made < 2; j++) {
@@ -1237,7 +1247,8 @@ function buildRoadGraph() {
       }
     }
   }
-  roadGraph = { list: [...nodes.values()], ms: Math.round(performance.now() - t0) };
+  roadGraph = { list: [...nodes.values()], ms: Math.round(performance.now() - t0), partial: budgetHit };
+  if (budgetHit) console.info('road graph: junction pass stopped at its time budget after ' + roadGraph.ms + ' ms; plain road graph kept');
   return roadGraph;
 }
 function nearestNode(x, z) { if (!roadGraph) buildRoadGraph(); let b = null, bd = 1e18; for (const n of roadGraph.list) { const d = (n.x - x) * (n.x - x) + (n.z - z) * (n.z - z); if (d < bd) { bd = d; b = n; } } return b; }
