@@ -213,9 +213,12 @@ function facadeTex() {
           x.fillStyle = 'rgba(255,255,255,0.18)'; x.fillRect(px + 2, py + 2, 14, 20);
         }
       } else {
-        // recessed frame, glass with sky reflection, sill with drip stain
-        x.fillStyle = '#39424b'; x.fillRect(px - 4, py - 4, 44, 64);
-        x.fillStyle = '#48525d'; x.fillRect(px, py, 36, 56);
+        // light plaster surround around dark glass. This texture is multiplied by the wall tint,
+        // so a dark frame turned every window on the brick and terracotta facades into one more
+        // dark blob and the whole building read as a blank rectangle from the chase camera.
+        x.fillStyle = '#a49b8c'; x.fillRect(px - 7, py - 7, 50, 70);
+        x.fillStyle = '#f2eee2'; x.fillRect(px - 5, py - 5, 46, 66);
+        x.fillStyle = '#39424b'; x.fillRect(px, py, 36, 56);
         x.fillStyle = '#a8bccc'; x.fillRect(px + 2, py + 2, 32, 21);
         x.fillStyle = '#6c7a86'; x.fillRect(px + 2, py + 25, 32, 29);
         x.fillStyle = 'rgba(255,255,255,0.22)'; x.fillRect(px + 4, py + 3, 12, 19);
@@ -531,6 +534,24 @@ export class World {
               dbox(Ax, Az, Bx, Bz, nx, nz, y + 0.02, y + 0.95, 0.8, 0.95, pc);
             }
           }
+        } else if (ri.d < 34 && h > 3.6 && len > 5 && shopFaces < 3 && dwnB < 1400) {
+          // no shopfront on this side, but a road still runs past it: hang a sign band off the
+          // first floor so a near facade carries a name instead of reading as a blank rectangle.
+          // The shop atlas cell is a whole shopfront; only its top 29% is the name board.
+          shopFaces++;
+          const sh = shopBuf(cx, cz);
+          const base2 = sh.pos.length / 3;
+          const fcx = (a[0] + b[0]) / 2 - cx, fcz = (a[1] + b[1]) / 2 - cz; const fl = Math.hypot(fcx, fcz) || 1;
+          const ox = (fcx / fl) * 0.07, oz = (fcz / fl) * 0.07;
+          const y0 = 2.5, y1 = 3.35;
+          sh.pos.push(a[0] + ox, y0, a[1] + oz, b[0] + ox, y0, b[1] + oz, b[0] + ox, y1, b[1] + oz, a[0] + ox, y1, a[1] + oz);
+          const cell = Math.floor(r() * this.shop.count);
+          const cu = (cell % this.shop.cols) / this.shop.cols, cv = Math.floor(cell / this.shop.cols) / this.shop.rows;
+          const su = 1 / this.shop.cols, sv = 1 / this.shop.rows, board = sv * 0.29;
+          sh.uv.push(cu, 1 - cv - board, cu + su, 1 - cv - board, cu + su, 1 - cv, cu, 1 - cv);
+          for (let q = 0; q < 4; q++) sh.nrm.push(fcx / fl, 0, fcz / fl);
+          sh.idx.push(base2, base2 + 1, base2 + 2, base2, base2 + 2, base2 + 3);
+          shopQuads++;
         }
         ch.pos.push(a[0], 0, a[1], b[0], 0, b[1], b[0], h, b[1], a[0], h, a[1]);
         const u1 = len / 12, v1 = floors / 2;
