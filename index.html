@@ -170,7 +170,17 @@
 <div id="codeBox" class="hidden"><div class="p-card"><h3>كود الحفظ</h3><input id="codeIn" dir="ltr" spellcheck="false" /><div class="row2"><button class="ghost" id="codeLoad">حمّل الكود</button><button class="ghost" id="codeCopy">انسخ</button></div><button class="ghost" id="codeClose">قفل</button></div></div>
 
 <noscript>اللعبة محتاجة JavaScript.</noscript>
-<script type="module" src="./app.js"></script>
+<script type="module">
+  // Boot the game one frame after the first paint. The module pulls in three.js and
+  // the world code, and on a slow phone that execution used to hold the first paint
+  // back for seconds, so the download row and the loading screen were not on screen
+  // yet. Importing after a paint puts the static page up first, then the game boots.
+  requestAnimationFrame(function () {
+    requestAnimationFrame(function () {
+      import('./app.js').catch(function (e) { console.error(e); });
+    });
+  });
+</script>
 <script>
   if ('serviceWorker' in navigator && location.pathname.replace(/index\.html$/, '') === '/shebin-game/') {
     window.addEventListener('load', function () {
