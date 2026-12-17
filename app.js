@@ -6,7 +6,7 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
-const BUILD = '2026-12-17 23:57 v48';
+const BUILD = '2026-12-18 00:02 v49';
 const Q = { dpr: Math.min(devicePixelRatio || 1, isTouch ? 1.35 : 2), shadow: isTouch ? 768 : 2048, aa: !isTouch };
 
 /* ------------------------------------------------------------------ save */
@@ -394,13 +394,13 @@ async function startGame() {
   hlL.intensity = hlR.intensity = ph === 'night' ? 520 : ph === 'evening' ? 120 : 0;
   car.userData.head.emissiveIntensity = ph === 'night' ? 2.2 : 0.4;
   $('menu').classList.add('hidden'); $('hud').classList.remove('hidden'); if (isTouch) $('touch').classList.remove('hidden');
-  clearTimeout(slowWarn); $('loading').classList.add('off'); state = 'drive'; qApply(); resize(); setPhoto(false); guardPush();
+  clearTimeout(slowWarn); $('loading').classList.add('off'); state = 'drive'; document.body.classList.add('driving'); qApply(); resize(); setPhoto(false); guardPush();
   $('tiltBtn').textContent = 'إمالة الموبايل: ' + (opt.tilt === '1' ? 'شغالة' : 'مقفولة'); setTilt(opt.tilt === '1');
   toast(opt.mode === 'race' ? 'سباق النقاط: روح لكل علامة دهبية بالترتيب' : 'جولة حرة في شبين الكوم', 2600);
   $('startBtn').disabled = false; $('startBtn').textContent = 'يلا نسوق'; radioSet(radio.st);
 }
 function toMenu() {
-  state = 'menu'; setPhoto(false); document.body.classList.remove('cock'); persist(); renderDaily(); hornOn(false); if (eng) { eng.g.gain.value = 0; eng.wg.gain.value = 0; }
+  state = 'menu'; document.body.classList.remove('driving'); setPhoto(false); document.body.classList.remove('cock'); persist(); renderDaily(); hornOn(false); if (eng) { eng.g.gain.value = 0; eng.wg.gain.value = 0; }
   $('hud').classList.add('hidden'); $('touch').classList.add('hidden'); $('pause').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('setup').classList.add('hidden'); $('garage').classList.remove('hidden'); browse = carIdx(save.sel); setShowCar(); refreshGarage(true); resize();
 }
